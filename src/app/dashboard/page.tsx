@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -10,7 +11,7 @@ import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, GraduationCap, L
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
-import { User, Notice, Student } from '@/lib/types';
+import { User, Notice, Student, Parent } from '@/lib/types';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -26,7 +27,7 @@ export default function Dashboard() {
   const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
   
   const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
-  const { data: parents, loading: parentsLoading } = useCollection<any>(parentsQuery);
+  const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);
   const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
   if (!mounted || userLoading) {
@@ -49,31 +50,20 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {role === 'ADMIN' || role === 'TEACHER' ? (
-            <>
-              <StatCard 
-                title="Total Students" 
-                value={studentsLoading ? "..." : (students?.length || 0).toString()} 
-                icon={<Users className="text-primary" />} 
-                trend="Live" 
-              />
-              <StatCard 
-                title="Linked Parents" 
-                value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
-                icon={<Heart className="text-accent" />} 
-                trend="Live" 
-              />
-              <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
-            </>
-          ) : (
-            <>
-              <StatCard title="Attendance" value="92%" icon={<ClipboardCheck className="text-primary" />} trend="High" />
-              <StatCard title="Home Assignments" value="3 Pending" icon={<BookOpen className="text-accent" />} trend="Due this week" />
-              <StatCard title="Upcoming Exams" value="2" icon={<Calendar className="text-primary" />} trend="Starting Soon" />
-              <StatCard title="Recent Grade" value="A-" icon={<GraduationCap className="text-accent" />} trend="Mathematics" />
-            </>
-          )}
+          <StatCard 
+            title="Total Students" 
+            value={studentsLoading ? "..." : (students?.length || 0).toString()} 
+            icon={<Users className="text-primary" />} 
+            trend="Live" 
+          />
+          <StatCard 
+            title="Linked Parents" 
+            value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
+            icon={<Heart className="text-accent" />} 
+            trend="Live" 
+          />
+          <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
+          <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -102,27 +92,25 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {role === 'ADMIN' || role === 'TEACHER' ? (
-              <Card className="border-none shadow-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg">Administrative Actions</CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
-                    <Link href="/students">
-                      <Users size={20} />
-                      <span>Student Registry</span>
-                    </Link>
-                  </Button>
-                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
-                    <Link href="/attendance">
-                      <ClipboardCheck size={20} />
-                      <span>Track Attendance</span>
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : null}
+            <Card className="border-none shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Administrative Actions</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                  <Link href="/students">
+                    <Users size={20} />
+                    <span>Student Registry</span>
+                  </Link>
+                </Button>
+                <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                  <Link href="/attendance">
+                    <ClipboardCheck size={20} />
+                    <span>Track Attendance</span>
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
           </div>
 
           <div className="space-y-8">

@@ -6,20 +6,13 @@ import { firebaseConfig } from './config';
 
 /**
  * Initializes Firebase with safe checks for configuration.
- * Returns null instances if configuration is invalid to prevent app-wide crashes.
+ * Always attempts to initialize the app to ensure the context is available.
  */
 export function initializeFirebase(): { 
   firebaseApp: FirebaseApp | null; 
   firestore: Firestore | null; 
   auth: Auth | null 
 } {
-  const isValidConfig = !!(firebaseConfig.apiKey && firebaseConfig.projectId);
-  
-  if (!isValidConfig) {
-    console.warn('Firebase configuration is missing. Running in development mode.');
-    return { firebaseApp: null, firestore: null, auth: null };
-  }
-
   try {
     const firebaseApp = getApps().length === 0 
       ? initializeApp(firebaseConfig) 

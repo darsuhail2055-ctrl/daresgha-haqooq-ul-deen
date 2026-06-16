@@ -4,10 +4,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2, Play } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -22,13 +21,10 @@ export default function LoginPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    // In development mode (no auth instance), useUser returns a mock user immediately.
-    // However, we want to stay on the login page until the user clicks "Launch Demo"
-    // unless they are already "logged in" via Firebase.
-    if (!userLoading && user && auth) {
+    if (!userLoading && user) {
       router.push('/dashboard');
     }
-  }, [user, userLoading, router, auth]);
+  }, [user, userLoading, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +32,7 @@ export default function LoginPage() {
       toast({
         variant: "destructive",
         title: "Configuration Missing",
-        description: "Please use Demo Mode or configure Firebase environment variables.",
+        description: "Please configure Firebase environment variables to enable login.",
       });
       return;
     }
@@ -56,10 +52,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleLaunchDemo = () => {
-    router.push('/dashboard');
-  };
-
   if (userLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -72,7 +64,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <div className="mb-8 flex flex-col items-center text-center space-y-2">
         <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center text-primary-foreground shadow-lg shadow-primary/20">
-          <GraduationCap size={40} />
+          < GraduationCap size={40} />
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight text-primary">ScholarLite</h1>
         <p className="text-muted-foreground max-w-xs">Secure, stable, and lightweight management for your school.</p>
@@ -120,13 +112,6 @@ export default function LoginPage() {
               {loading ? "Authenticating..." : "Sign In"}
             </Button>
             
-            {!auth && (
-              <Button variant="secondary" className="w-full gap-2 font-bold" onClick={handleLaunchDemo} type="button">
-                <Play size={16} fill="currentColor" />
-                Launch Demo Mode
-              </Button>
-            )}
-
             <div className="text-center text-xs text-muted-foreground">
               Forgot your password? <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
             </div>

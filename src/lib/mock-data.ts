@@ -1,3 +1,4 @@
+
 import { Student, User, Notice, Homework, Parent } from './types';
 
 export const currentUser: User = {
@@ -26,6 +27,11 @@ export const MOCK_STUDENTS: Student[] = [
     className: 'Grade 5',
     section: 'A',
     parentId: 'p1',
+    grades: [
+      { subject: 'Mathematics', grade: 92, comments: 'Excellent problem solving skills.' },
+      { subject: 'Science', grade: 88, comments: 'Very active in lab sessions.' },
+      { subject: 'History', grade: 95, comments: 'Passionate about global history.' }
+    ]
   },
   {
     id: 's2',
@@ -35,6 +41,10 @@ export const MOCK_STUDENTS: Student[] = [
     className: 'Grade 5',
     section: 'A',
     parentId: 'p1',
+    grades: [
+      { subject: 'Mathematics', grade: 78, comments: 'Needs more practice with algebra.' },
+      { subject: 'Science', grade: 85, comments: 'Good understanding of biology.' }
+    ]
   }
 ];
 

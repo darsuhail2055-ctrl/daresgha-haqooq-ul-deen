@@ -17,6 +17,7 @@ export interface Student {
   className: string;
   section: string;
   parentId?: string;
+  grades?: GradeRecord[];
 }
 
 export interface Parent {

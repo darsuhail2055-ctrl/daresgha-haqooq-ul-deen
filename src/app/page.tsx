@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState } from 'react';
@@ -7,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('admin@scholarlite.edu');
@@ -22,7 +22,14 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth) {
+      toast({
+        variant: "destructive",
+        title: "Connection Error",
+        description: "Authentication service is not available. Check your configuration.",
+      });
+      return;
+    }
     
     setLoading(true);
     try {
@@ -48,6 +55,16 @@ export default function LoginPage() {
         <h1 className="text-4xl font-extrabold tracking-tight text-primary">ScholarLite</h1>
         <p className="text-muted-foreground max-w-xs">Secure, stable, and lightweight management for your school.</p>
       </div>
+
+      {!auth && (
+        <Alert variant="destructive" className="max-w-md mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Configuration Required</AlertTitle>
+          <AlertDescription>
+            Firebase API key is missing. Please configure your Firebase environment variables to enable login.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card className="w-full max-w-md border-none shadow-xl">
         <CardHeader className="space-y-1">
@@ -87,7 +104,7 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
+            <Button className="w-full font-semibold h-11" type="submit" disabled={loading || !auth}>
               {loading ? "Authenticating..." : "Sign In"}
             </Button>
             <div className="text-center text-xs text-muted-foreground">

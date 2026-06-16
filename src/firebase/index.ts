@@ -1,14 +1,34 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { getFirestore, Firestore } from 'firebase/firestore';
+import { getAuth, Auth } from 'firebase/auth';
 import { firebaseConfig } from './config';
 
-export function initializeFirebase() {
-  const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-  const firestore = getFirestore(firebaseApp);
-  const auth = getAuth(firebaseApp);
+export function initializeFirebase(): { 
+  firebaseApp: FirebaseApp | null; 
+  firestore: Firestore | null; 
+  auth: Auth | null 
+} {
+  // Ensure we don't initialize with empty config which causes auth/invalid-api-key
+  const isValidConfig = !!(firebaseConfig.apiKey && firebaseConfig.projectId);
+  
+  if (!isValidConfig) {
+    console.warn('Firebase configuration is missing or incomplete. Please check your environment variables.');
+    return { firebaseApp: null, firestore: null, auth: null };
+  }
 
-  return { firebaseApp, firestore, auth };
+  try {
+    const firebaseApp = getApps().length === 0 
+      ? initializeApp(firebaseConfig) 
+      : getApp();
+      
+    const firestore = getFirestore(firebaseApp);
+    const auth = getAuth(firebaseApp);
+
+    return { firebaseApp, firestore, auth };
+  } catch (error) {
+    console.error('Error initializing Firebase:', error);
+    return { firebaseApp: null, firestore: null, auth: null };
+  }
 }
 
 export * from './provider';

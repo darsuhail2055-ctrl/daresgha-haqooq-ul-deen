@@ -1,14 +1,13 @@
-
 "use client"
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useFirestore, useCollection } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Download } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Download, AlertCircle } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -16,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { collection, doc, setDoc, query, where } from 'firebase/firestore';
 import { Student, AttendanceRecord, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function AttendancePage() {
   const { user } = useUser();
@@ -25,15 +25,15 @@ export default function AttendancePage() {
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  const studentsQuery = useMemo(() => db ? collection(db, 'students') : null, [db]);
+  const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
-  const recordsQuery = useMemo(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
+  const recordsQuery = useMemoFirebase(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 
   // Sync loaded records to local state
-  useMemo(() => {
+  useEffect(() => {
     if (records) {
       const map: Record<string, string> = {};
       records.forEach(r => map[r.studentId] = r.status);
@@ -45,31 +45,49 @@ export default function AttendancePage() {
     setAttendance(prev => ({ ...prev, [studentId]: status }));
   };
 
-  const handleSaveAttendance = async () => {
+  const handleSaveAttendance = () => {
     if (!db) return;
     setSaving(true);
-    try {
-      const promises = Object.entries(attendance).map(([studentId, status]) => {
-        const id = `${dateString}_${studentId}`;
-        const docRef = doc(db, 'attendance', id);
-        return setDoc(docRef, {
-          studentId,
-          date: dateString,
-          status
-        }, { merge: true });
+    
+    const promises = Object.entries(attendance).map(([studentId, status]) => {
+      const id = `${dateString}_${studentId}`;
+      const docRef = doc(db, 'attendance', id);
+      return setDoc(docRef, {
+        studentId,
+        date: dateString,
+        status
+      }, { merge: true });
+    });
+
+    Promise.all(promises)
+      .then(() => {
+        toast({ title: "Success", description: "Attendance records saved." });
+      })
+      .catch((error) => {
+        toast({ variant: "destructive", title: "Save failed", description: error.message });
+      })
+      .finally(() => {
+        setSaving(false);
       });
-      await Promise.all(promises);
-      toast({ title: "Success", description: "Attendance records saved." });
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Save failed", description: error.message });
-    } finally {
-      setSaving(false);
-    }
   };
 
   if (!user) return null;
   const userData = user as unknown as User;
   const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
+
+  if (!db) {
+    return (
+      <DashboardLayout user={userData}>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Configuration Required</AlertTitle>
+          <AlertDescription>
+            Firebase is not yet configured. Please add your Firebase credentials to the environment variables to use the Attendance Tracker.
+          </AlertDescription>
+        </Alert>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout user={userData}>
@@ -143,10 +161,17 @@ export default function AttendancePage() {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {(!students || students.length === 0) && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground italic">
+                        No students found in the registry.
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
               <div className="mt-6 flex justify-end">
-                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving}>
+                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving || !students || students.length === 0}>
                   {saving ? "Saving..." : "Save Attendance"}
                 </Button>
               </div>

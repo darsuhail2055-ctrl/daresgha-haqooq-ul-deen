@@ -1,17 +1,16 @@
-
 "use client"
 
 import { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useCollection, useFirestore } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, Clock, GraduationCap } from 'lucide-react';
+import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, GraduationCap, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { collection, query, where, limit, orderBy } from 'firebase/firestore';
-import { User, Notice, Student, Homework } from '@/lib/types';
+import { collection, query, limit, orderBy } from 'firebase/firestore';
+import { User, Notice, Student } from '@/lib/types';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -22,19 +21,28 @@ export default function Dashboard() {
     setMounted(true);
   }, []);
 
-  const studentsQuery = useMemo(() => db ? collection(db, 'students') : null, [db]);
-  const noticesQuery = useMemo(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
+  const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
+  const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
+  const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
   
-  const { data: students } = useCollection<Student>(studentsQuery);
-  const { data: notices } = useCollection<Notice>(noticesQuery);
+  const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
+  const { data: parents, loading: parentsLoading } = useCollection<any>(parentsQuery);
+  const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
-  if (!mounted || userLoading) return null;
+  if (!mounted || userLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
+  }
+
   if (!user) {
     return <div className="flex items-center justify-center h-screen">Unauthorized</div>;
   }
 
-  const role = (user as any).role || 'STUDENT';
   const userData = user as unknown as User;
+  const role = userData.role || 'STUDENT';
 
   return (
     <DashboardLayout user={userData}>
@@ -46,15 +54,24 @@ export default function Dashboard() {
 
         {/* Top Stats - Role Dependent */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {role === 'ADMIN' && (
+          {role === 'ADMIN' || role === 'TEACHER' ? (
             <>
-              <StatCard title="Total Students" value={students?.length.toString() || "0"} icon={<Users className="text-primary" />} trend="+2 this month" />
-              <StatCard title="Average Attendance" value="94.2%" icon={<ClipboardCheck className="text-accent" />} trend="Stable" />
-              <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="All present" />
-              <StatCard title="Classes" value="8" icon={<Calendar className="text-accent" />} trend="Active" />
+              <StatCard 
+                title="Total Students" 
+                value={studentsLoading ? "..." : (students?.length.toString() || "0")} 
+                icon={<Users className="text-primary" />} 
+                trend={studentsLoading ? "" : "Live Count"} 
+              />
+              <StatCard 
+                title="Linked Parents" 
+                value={parentsLoading ? "..." : (parents?.length.toString() || "0")} 
+                icon={<ClipboardCheck className="text-accent" />} 
+                trend="Database Records" 
+              />
+              <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
+              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length.toString() || "0")} icon={<Calendar className="text-accent" />} trend="Latest" />
             </>
-          )}
-          {(role === 'STUDENT' || role === 'PARENT') && (
+          ) : (
             <>
               <StatCard title="Attendance" value="92%" icon={<ClipboardCheck className="text-primary" />} trend="High" />
               <StatCard title="Home Assignments" value="3 Pending" icon={<BookOpen className="text-accent" />} trend="Due this week" />
@@ -76,7 +93,9 @@ export default function Dashboard() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                {notices && notices.length > 0 ? notices.map((notice) => (
+                {noticesLoading ? (
+                  <div className="flex justify-center py-4"><Loader2 className="animate-spin text-muted-foreground" size={20} /></div>
+                ) : notices && notices.length > 0 ? notices.map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>
@@ -85,22 +104,22 @@ export default function Dashboard() {
                     <p className="text-sm text-muted-foreground line-clamp-2">{notice.content}</p>
                   </div>
                 )) : (
-                  <p className="text-sm text-muted-foreground italic">No recent notices.</p>
+                  <p className="text-sm text-muted-foreground italic">No recent notices found in the database.</p>
                 )}
               </CardContent>
             </Card>
 
             {/* Role specific content area */}
-            {role === 'ADMIN' ? (
+            {role === 'ADMIN' || role === 'TEACHER' ? (
               <Card className="border-none shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg">Quick Actions</CardTitle>
+                  <CardTitle className="text-lg">Administrative Actions</CardTitle>
                 </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4">
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
                     <Link href="/students">
                       <Users size={20} />
-                      <span>Manage Students</span>
+                      <span>Student Registry</span>
                     </Link>
                   </Button>
                   <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
@@ -117,7 +136,7 @@ export default function Dashboard() {
                   <CardTitle className="text-lg">Upcoming Homework</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                   <p className="text-sm text-muted-foreground italic">No pending homework assignments.</p>
+                   <p className="text-sm text-muted-foreground italic">No pending homework assignments found.</p>
                 </CardContent>
               </Card>
             )}

@@ -104,9 +104,9 @@ export default function Dashboard() {
                   </Link>
                 </Button>
                 <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
-                  <Link href="/attendance">
-                    <ClipboardCheck size={20} />
-                    <span>Track Attendance</span>
+                  <Link href="/parents">
+                    <Heart size={20} />
+                    <span>Parent Management</span>
                   </Link>
                 </Button>
               </CardContent>

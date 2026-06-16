@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -22,6 +23,7 @@ export function useUser() {
           uid: 'dev-admin',
           email: 'admin@scholarlite.edu',
           displayName: 'ScholarLite Admin',
+          role: 'ADMIN' // Explicitly add role for mock user
         } as any);
       }
       setLoading(false);

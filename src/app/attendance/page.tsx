@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Download, AlertCircle } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Download, Loader2 } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -15,8 +15,8 @@ import { cn } from '@/lib/utils';
 import { collection, doc, setDoc, query, where } from 'firebase/firestore';
 import { Student, AttendanceRecord, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { MOCK_STUDENTS } from '@/lib/mock-data';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AttendancePage() {
   const { user } = useUser();
@@ -27,20 +27,19 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false);
 
   const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
-  const { data: students } = useCollection<Student>(studentsQuery);
-
-  const displayStudents = students || MOCK_STUDENTS;
+  const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
   const recordsQuery = useMemoFirebase(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 
-  // Sync loaded records to local state
   useEffect(() => {
     if (records) {
       const map: Record<string, string> = {};
       records.forEach(r => map[r.studentId] = r.status);
       setAttendance(map);
+    } else {
+      setAttendance({});
     }
   }, [records]);
 
@@ -50,7 +49,7 @@ export default function AttendancePage() {
 
   const handleSaveAttendance = () => {
     if (!db) {
-      toast({ title: "Demo Mode", description: "Attendance save is simulated in Demo Mode." });
+      toast({ variant: "destructive", title: "Configuration Error", description: "Database connection unavailable." });
       return;
     }
     setSaving(true);
@@ -58,19 +57,30 @@ export default function AttendancePage() {
     const promises = Object.entries(attendance).map(([studentId, status]) => {
       const id = `${dateString}_${studentId}`;
       const docRef = doc(db, 'attendance', id);
-      return setDoc(docRef, {
+      const data = {
         studentId,
         date: dateString,
         status
-      }, { merge: true });
+      };
+      
+      return setDoc(docRef, data, { merge: true })
+        .catch(async (err) => {
+          const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'write',
+            requestResourceData: data,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+          throw err;
+        });
     });
 
     Promise.all(promises)
       .then(() => {
-        toast({ title: "Success", description: "Attendance records saved." });
+        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been persisted.` });
       })
       .catch((error) => {
-        toast({ variant: "destructive", title: "Save failed", description: error.message });
+        // Errors are also handled by emitter, but we catch to stop saving state
       })
       .finally(() => {
         setSaving(false);
@@ -87,8 +97,7 @@ export default function AttendancePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Daily logs and management</p>
-            {!db && <Badge variant="outline" className="mt-1 border-accent text-accent">Demo Mode</Badge>}
+            <p className="text-muted-foreground">Persistent daily logs and management</p>
           </div>
           
           <div className="flex items-center gap-2">
@@ -114,53 +123,64 @@ export default function AttendancePage() {
               <CardDescription>Records for {format(date, "MMMM d, yyyy")}</CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Roll No.</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {displayStudents.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="font-medium">{student.name}</TableCell>
-                      <TableCell>{student.rollNumber}</TableCell>
-                      <TableCell className="text-center">
-                        {attendance[student.id] ? (
-                          <Badge 
-                            variant={attendance[student.id] === 'Present' ? 'default' : attendance[student.id] === 'Absent' ? 'destructive' : 'secondary'}
-                          >
-                            {attendance[student.id]}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-xs italic">Not Marked</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleStatusChange(student.id, 'Present')}>
-                            <Check size={16} />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600 hover:text-red-700" onClick={() => handleStatusChange(student.id, 'Absent')}>
-                            <X size={16} />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600 hover:text-amber-700" onClick={() => handleStatusChange(student.id, 'Late')}>
-                            <Clock size={16} />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="mt-6 flex justify-end">
-                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving || displayStudents.length === 0}>
-                  {saving ? "Saving..." : "Save Attendance"}
-                </Button>
-              </div>
+              {loadingStudents ? (
+                <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
+              ) : students && students.length > 0 ? (
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Student</TableHead>
+                        <TableHead>Roll No.</TableHead>
+                        <TableHead className="text-center">Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {students.map((student) => (
+                        <TableRow key={student.id}>
+                          <TableCell className="font-medium">{student.name}</TableCell>
+                          <TableCell>{student.rollNumber}</TableCell>
+                          <TableCell className="text-center">
+                            {attendance[student.id] ? (
+                              <Badge 
+                                variant={attendance[student.id] === 'Present' ? 'default' : attendance[student.id] === 'Absent' ? 'destructive' : 'secondary'}
+                              >
+                                {attendance[student.id]}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-xs italic">Not Marked</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleStatusChange(student.id, 'Present')}>
+                                <Check size={16} />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600 hover:text-red-700" onClick={() => handleStatusChange(student.id, 'Absent')}>
+                                <X size={16} />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600 hover:text-amber-700" onClick={() => handleStatusChange(student.id, 'Late')}>
+                                <Clock size={16} />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <div className="mt-6 flex justify-end">
+                    <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving}>
+                      {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
+                      {saving ? "Saving..." : "Save Attendance"}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground italic">
+                  No students found in the registry. Add students to track attendance.
+                </div>
+              )}
             </CardContent>
           </Card>
         ) : (

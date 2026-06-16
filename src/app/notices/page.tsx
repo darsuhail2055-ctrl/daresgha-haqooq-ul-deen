@@ -1,4 +1,3 @@
-
 "use client"
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -6,41 +5,91 @@ import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Megaphone, Plus, Calendar, User, Search } from 'lucide-react';
+import { Megaphone, Plus, Calendar, User, Search, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { Textarea } from '@/components/ui/textarea';
+import { collection, query, orderBy, doc, setDoc } from 'firebase/firestore';
 import { Notice, User as UserType } from '@/lib/types';
-import { MOCK_NOTICES } from '@/lib/mock-data';
 import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function NoticesPage() {
   const { user } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState<Partial<Notice>>({
+    title: '',
+    content: '',
+    audience: 'ALL'
+  });
 
   const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc')) : null, [db]);
   const { data: notices, loading } = useCollection<Notice>(noticesQuery);
 
-  const displayNotices = notices || MOCK_NOTICES;
-  const filteredNotices = displayNotices.filter(n => 
-    n.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    n.content.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredNotices = (notices || []).filter(n => 
+    n.title?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    n.content?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleSaveNotice = () => {
+    if (!db) return;
+    if (!formData.title || !formData.content) {
+      toast({ variant: "destructive", title: "Validation Error", description: "Title and content are required." });
+      return;
+    }
+
+    setSaving(true);
+    const noticeId = `n_${Date.now()}`;
+    const docRef = doc(db, 'notices', noticeId);
+    const data = {
+      ...formData,
+      id: noticeId,
+      date: format(new Date(), 'yyyy-MM-dd')
+    } as Notice;
+
+    setDoc(docRef, data)
+      .then(() => {
+        toast({ title: "Notice Posted", description: "The announcement is now visible on the board." });
+        setIsDialogOpen(false);
+        setFormData({ title: '', content: '', audience: 'ALL' });
+      })
+      .catch(async (err) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'create',
+          requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => setSaving(false));
+  };
+
   if (!user) return null;
+  const userData = user as unknown as UserType;
+  const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
 
   return (
-    <DashboardLayout user={user as unknown as UserType}>
+    <DashboardLayout user={userData}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Notice Board</h1>
-            <p className="text-muted-foreground">Stay updated with the latest school announcements.</p>
+            <p className="text-muted-foreground">Persistent school announcements and updates.</p>
           </div>
-          <Button className="gap-2 font-semibold">
-            <Plus size={18} />
-            Post New Notice
-          </Button>
+          {isAdminOrTeacher && (
+            <Button className="gap-2 font-semibold" onClick={() => setIsDialogOpen(true)}>
+              <Plus size={18} />
+              Post New Notice
+            </Button>
+          )}
         </div>
 
         <div className="max-w-md">
@@ -56,8 +105,11 @@ export default function NoticesPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4">
-          {loading && db ? (
-            <div className="text-center py-12 text-muted-foreground">Loading notices...</div>
+          {loading ? (
+            <div className="text-center py-12 text-muted-foreground flex flex-col items-center gap-2">
+              <Loader2 className="animate-spin" />
+              <span>Loading notices...</span>
+            </div>
           ) : filteredNotices.length > 0 ? (
             filteredNotices.map((notice) => (
               <Card key={notice.id} className="border-none shadow-sm hover:shadow-md transition-all">
@@ -69,7 +121,7 @@ export default function NoticesPage() {
                     </CardTitle>
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><Calendar size={12} /> {notice.date}</span>
-                      <span className="flex items-center gap-1"><User size={12} /> Admin</span>
+                      <span className="flex items-center gap-1"><User size={12} /> System</span>
                     </div>
                   </div>
                   <Badge variant="secondary" className="capitalize">
@@ -85,11 +137,50 @@ export default function NoticesPage() {
             ))
           ) : (
             <Card className="p-12 text-center text-muted-foreground border-dashed">
-              No notices found matching your search.
+              {searchTerm ? "No notices found matching your search." : "The notice board is currently empty."}
             </Card>
           )}
         </div>
       </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Post New Notice</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="title">Notice Title</Label>
+              <Input id="title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} placeholder="e.g. Summer Vacation Schedule" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="content">Announcement Content</Label>
+              <Textarea id="content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="Describe the announcement in detail..." className="min-h-[150px]" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="audience">Target Audience</Label>
+              <select 
+                id="audience" 
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                value={formData.audience as string}
+                onChange={(e) => setFormData({...formData, audience: e.target.value as any})}
+              >
+                <option value="ALL">Everyone</option>
+                <option value="STUDENT">Students Only</option>
+                <option value="PARENT">Parents Only</option>
+                <option value="TEACHER">Teachers Only</option>
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSaveNotice} disabled={saving}>
+              {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
+              Post Announcement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }

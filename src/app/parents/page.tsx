@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -25,6 +24,7 @@ export default function ParentsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingParent, setEditingParent] = useState<Parent | null>(null);
+  const [saving, setSaving] = useState(false);
   
   const [formData, setFormData] = useState<Partial<Parent>>({
     name: '',
@@ -37,8 +37,8 @@ export default function ParentsPage() {
   const { data: parents, loading } = useCollection<Parent>(parentsQuery);
 
   const filteredParents = (parents || []).filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.email.toLowerCase().includes(searchTerm.toLowerCase())
+    p.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    p.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleOpenDialog = (parent?: Parent) => {
@@ -58,12 +58,16 @@ export default function ParentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) return;
+    if (!db) {
+      toast({ variant: "destructive", title: "Connection Error", description: "Database is not connected." });
+      return;
+    }
     if (!formData.name || !formData.email) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Email are required." });
       return;
     }
 
+    setSaving(true);
     const parentId = editingParent?.id || `p_${Date.now()}`;
     const docRef = doc(db, 'parents', parentId);
     
@@ -75,7 +79,7 @@ export default function ParentsPage() {
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
-        toast({ title: editingParent ? "Parent updated" : "Parent added", description: `${formData.name} has been saved.` });
+        toast({ title: editingParent ? "Parent Updated" : "Parent Added", description: `${formData.name}'s record has been saved.` });
         setIsDialogOpen(false);
       })
       .catch(async (err) => {
@@ -85,16 +89,17 @@ export default function ParentsPage() {
           requestResourceData: payload,
         });
         errorEmitter.emit('permission-error', permissionError);
-      });
+      })
+      .finally(() => setSaving(false));
   };
 
   const handleDelete = (id: string) => {
     if (!db) return;
-    if (!confirm("Are you sure you want to delete this parent?")) return;
+    if (!confirm("Are you sure you want to delete this parent record?")) return;
     const docRef = doc(db, 'parents', id);
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: "Parent deleted", description: "The record has been removed." });
+        toast({ title: "Parent Deleted", description: "The record has been permanently removed." });
       })
       .catch(async (err) => {
         const permissionError = new FirestorePermissionError({
@@ -113,7 +118,7 @@ export default function ParentsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Parent Management</h1>
-            <p className="text-muted-foreground">Manage parent contacts and link them to students.</p>
+            <p className="text-muted-foreground">Manage persistent parent contacts and student links.</p>
           </div>
           <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
             <Plus size={18} />
@@ -137,7 +142,7 @@ export default function ParentsPage() {
             {loading ? (
               <div className="flex justify-center p-8 text-muted-foreground flex-col items-center gap-2">
                 <Loader2 className="animate-spin" />
-                <span>Loading parents...</span>
+                <span>Loading Parents...</span>
               </div>
             ) : filteredParents.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -169,7 +174,7 @@ export default function ParentsPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Delete Record</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -183,7 +188,7 @@ export default function ParentsPage() {
               </div>
             ) : (
               <div className="text-center py-12 text-muted-foreground">
-                 {searchTerm ? "No parents found matching your search." : "No parent records found in the database."}
+                 {searchTerm ? "No parents found matching your search." : "No parent records found. Create one to manage student links."}
               </div>
             )}
           </CardContent>
@@ -193,7 +198,7 @@ export default function ParentsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>{editingParent ? 'Edit Parent' : 'Add New Parent'}</DialogTitle>
+            <DialogTitle>{editingParent ? 'Edit Parent Profile' : 'Register New Parent'}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
@@ -201,7 +206,7 @@ export default function ParentsPage() {
               <Input id="name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email Address</Label>
               <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
             </div>
             <div className="grid gap-2">
@@ -210,8 +215,11 @@ export default function ParentsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave}>Save Parent</Button>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? <Loader2 className="animate-spin" size={16} /> : null}
+              Save Parent
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

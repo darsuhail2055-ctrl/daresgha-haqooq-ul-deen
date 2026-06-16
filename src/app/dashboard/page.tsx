@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -12,7 +11,6 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
 import { User, Notice, Student } from '@/lib/types';
-import { MOCK_NOTICES, MOCK_STUDENTS, MOCK_PARENTS } from '@/lib/mock-data';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -39,11 +37,6 @@ export default function Dashboard() {
     );
   }
 
-  // Fallback to mock data if database is not configured
-  const displayStudents = students || MOCK_STUDENTS;
-  const displayParents = parents || MOCK_PARENTS;
-  const displayNotices = notices || MOCK_NOTICES;
-
   const userData = user as unknown as User;
   const role = userData?.role || 'ADMIN';
 
@@ -51,9 +44,8 @@ export default function Dashboard() {
     <DashboardLayout user={userData}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name || userData?.email?.split('@')[0] || 'Admin'}!</h1>
-          <p className="text-muted-foreground mt-1">Here is what is happening in ScholarLite today.</p>
-          {!db && <Badge variant="outline" className="mt-2 border-accent text-accent">Development Mode</Badge>}
+          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name || userData?.email?.split('@')[0] || 'User'}!</h1>
+          <p className="text-muted-foreground mt-1">Real-time school management dashboard.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -61,18 +53,18 @@ export default function Dashboard() {
             <>
               <StatCard 
                 title="Total Students" 
-                value={studentsLoading && db ? "..." : (displayStudents.length).toString()} 
+                value={studentsLoading ? "..." : (students?.length || 0).toString()} 
                 icon={<Users className="text-primary" />} 
                 trend="Live" 
               />
               <StatCard 
                 title="Linked Parents" 
-                value={parentsLoading && db ? "..." : (displayParents.length).toString()} 
+                value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
                 icon={<Heart className="text-accent" />} 
                 trend="Live" 
               />
               <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-              <StatCard title="Active Notices" value={noticesLoading && db ? "..." : (displayNotices.length).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
+              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
             </>
           ) : (
             <>
@@ -94,9 +86,9 @@ export default function Dashboard() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                {noticesLoading && db ? (
+                {noticesLoading ? (
                   <div className="flex justify-center py-4"><Loader2 className="animate-spin text-muted-foreground" size={20} /></div>
-                ) : displayNotices.length > 0 ? displayNotices.slice(0, 3).map((notice) => (
+                ) : notices && notices.length > 0 ? notices.map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>
@@ -130,16 +122,7 @@ export default function Dashboard() {
                   </Button>
                 </CardContent>
               </Card>
-            ) : (
-              <Card className="border-none shadow-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg">Upcoming Homework</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                   <p className="text-sm text-muted-foreground italic">No pending homework assignments found.</p>
-                </CardContent>
-              </Card>
-            )}
+            ) : null}
           </div>
 
           <div className="space-y-8">
@@ -157,20 +140,6 @@ export default function Dashboard() {
                 </div>
                 <Button variant="outline" className="w-full mt-2" size="sm" asChild>
                   <Link href="/timetable">Full Timetable</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Support Center</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Need help with the platform or have a query for the administration?
-                </p>
-                <Button variant="secondary" className="w-full">
-                  Contact Support
                 </Button>
               </CardContent>
             </Card>

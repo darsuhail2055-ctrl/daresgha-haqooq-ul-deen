@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -7,7 +6,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Eye, UserCircle } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -17,6 +16,7 @@ import { Student, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import Link from 'next/link';
 
 export default function StudentsPage() {
   const { user } = useUser();
@@ -25,6 +25,7 @@ export default function StudentsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [saving, setSaving] = useState(false);
   
   const [formData, setFormData] = useState<Partial<Student>>({
     name: '',
@@ -38,8 +39,8 @@ export default function StudentsPage() {
   const { data: students, loading } = useCollection<Student>(studentsQuery);
 
   const filteredStudents = (students || []).filter(s => 
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    s.rollNumber.includes(searchTerm)
+    s.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    s.rollNumber?.includes(searchTerm)
   );
 
   const handleOpenDialog = (student?: Student) => {
@@ -60,24 +61,27 @@ export default function StudentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) return;
+    if (!db) {
+      toast({ variant: "destructive", title: "Connection Error", description: "Database is not connected." });
+      return;
+    }
     if (!formData.name || !formData.rollNumber) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Roll Number are required." });
       return;
     }
 
+    setSaving(true);
     const studentId = editingStudent?.id || `s_${Date.now()}`;
     const docRef = doc(db, 'students', studentId);
     
     const payload = {
       ...formData,
       id: studentId,
-      role: 'STUDENT',
-    };
+    } as Student;
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
-        toast({ title: editingStudent ? "Student updated" : "Student added", description: `${formData.name} has been saved.` });
+        toast({ title: editingStudent ? "Student Updated" : "Student Added", description: `${formData.name} has been saved permanently.` });
         setIsDialogOpen(false);
       })
       .catch(async (err) => {
@@ -87,16 +91,17 @@ export default function StudentsPage() {
           requestResourceData: payload,
         });
         errorEmitter.emit('permission-error', permissionError);
-      });
+      })
+      .finally(() => setSaving(false));
   };
 
   const handleDelete = (id: string) => {
     if (!db) return;
-    if (!confirm("Are you sure you want to delete this student?")) return;
+    if (!confirm("Are you sure you want to delete this student record? This action cannot be undone.")) return;
     const docRef = doc(db, 'students', id);
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: "Student deleted", description: "The record has been removed." });
+        toast({ title: "Student Deleted", description: "The record has been permanently removed from the database." });
       })
       .catch(async (err) => {
         const permissionError = new FirestorePermissionError({
@@ -115,7 +120,7 @@ export default function StudentsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Student Registry</h1>
-            <p className="text-muted-foreground">Manage student profiles and academic links.</p>
+            <p className="text-muted-foreground">Manage persistent student profiles and academic records.</p>
           </div>
           <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
             <Plus size={18} />
@@ -139,7 +144,7 @@ export default function StudentsPage() {
             {loading ? (
               <div className="flex justify-center p-8 text-muted-foreground flex-col items-center gap-2">
                 <Loader2 className="animate-spin" />
-                <span>Loading registry...</span>
+                <span>Loading Registry...</span>
               </div>
             ) : filteredStudents.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -166,7 +171,7 @@ export default function StudentsPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit Details</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete Record</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -186,7 +191,7 @@ export default function StudentsPage() {
               </div>
             ) : (
               <div className="text-center py-12 text-muted-foreground">
-                {searchTerm ? "No students found matching your search." : "No student records found in the database."}
+                {searchTerm ? "No students found matching your search." : "No student records found. Add your first student to get started."}
               </div>
             )}
           </CardContent>
@@ -196,7 +201,7 @@ export default function StudentsPage() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>{editingStudent ? 'Edit Student' : 'Add New Student'}</DialogTitle>
+            <DialogTitle>{editingStudent ? 'Edit Student Profile' : 'Register New Student'}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
@@ -204,7 +209,7 @@ export default function StudentsPage() {
               <Input id="name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email Address</Label>
               <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -223,8 +228,11 @@ export default function StudentsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave}>Save Changes</Button>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? <Loader2 className="animate-spin" size={16} /> : null}
+              {editingStudent ? 'Save Changes' : 'Register Student'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -6,9 +6,9 @@ import { currentUser, MOCK_STUDENTS, MOCK_NOTICES, MOCK_HOMEWORK } from '@/lib/m
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { GraduationCap, Users, Calendar, ClipboardCheck, ArrowRight, MessageSquare, BookOpen, Clock } from 'lucide-react';
+import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, Clock, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
@@ -121,23 +121,6 @@ export default function Dashboard() {
 
           {/* Sidebar Column */}
           <div className="space-y-8">
-            <Card className="border-none shadow-sm bg-primary text-primary-foreground">
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <GraduationCap size={20} />
-                  AI Progress Summary
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm opacity-90 leading-relaxed">
-                  Generate an AI-powered summary of {role === 'PARENT' ? "your child's" : "your"} performance this month.
-                </p>
-                <Button variant="secondary" className="w-full bg-white/20 hover:bg-white/30 border-none text-white font-medium">
-                  Generate Report
-                </Button>
-              </CardContent>
-            </Card>
-
             <Card className="border-none shadow-sm">
               <CardHeader>
                 <CardTitle className="text-lg">School Timetable</CardTitle>
@@ -151,6 +134,20 @@ export default function Dashboard() {
                   <ScheduleItem time="11:00" subject="History" room="Room 105" />
                 </div>
                 <Button variant="outline" className="w-full mt-2" size="sm">Full Timetable</Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Support Center</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Need help with the platform or have a query for the administration?
+                </p>
+                <Button variant="secondary" className="w-full">
+                  Contact Support
+                </Button>
               </CardContent>
             </Card>
           </div>

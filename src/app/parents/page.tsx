@@ -1,4 +1,5 @@
-"use client"
+
+'use client';
 
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -6,7 +7,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -16,7 +17,6 @@ import { Parent, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { MOCK_PARENTS } from '@/lib/mock-data';
 
 export default function ParentsPage() {
   const { user } = useUser();
@@ -36,9 +36,7 @@ export default function ParentsPage() {
   const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
   const { data: parents, loading } = useCollection<Parent>(parentsQuery);
 
-  const displayParents = parents || MOCK_PARENTS;
-
-  const filteredParents = displayParents.filter(p => 
+  const filteredParents = (parents || []).filter(p => 
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
     p.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -60,11 +58,7 @@ export default function ParentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) {
-      toast({ title: "Demo Mode", description: "Save functionality is simulated in Demo Mode." });
-      setIsDialogOpen(false);
-      return;
-    }
+    if (!db) return;
     if (!formData.name || !formData.email) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Email are required." });
       return;
@@ -95,10 +89,7 @@ export default function ParentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db) {
-      toast({ title: "Demo Mode", description: "Delete functionality is simulated in Demo Mode." });
-      return;
-    }
+    if (!db) return;
     if (!confirm("Are you sure you want to delete this parent?")) return;
     const docRef = doc(db, 'parents', id);
     deleteDoc(docRef)
@@ -131,7 +122,7 @@ export default function ParentsPage() {
         </div>
 
         <Card className="border-none shadow-sm">
-          <CardHeader>
+          <div className="p-6 border-b border-border/50">
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
@@ -141,11 +132,14 @@ export default function ParentsPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-          </CardHeader>
-          <CardContent>
-            {loading && db ? (
-              <div className="flex justify-center p-8">Loading parents...</div>
-            ) : (
+          </div>
+          <CardContent className="p-6">
+            {loading ? (
+              <div className="flex justify-center p-8 text-muted-foreground flex-col items-center gap-2">
+                <Loader2 className="animate-spin" />
+                <span>Loading parents...</span>
+              </div>
+            ) : filteredParents.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredParents.map((parent) => (
                   <Card key={parent.id} className="border border-border/50 hover:shadow-md transition-all">
@@ -186,6 +180,10 @@ export default function ParentsPage() {
                     </CardContent>
                   </Card>
                 ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                 {searchTerm ? "No parents found matching your search." : "No parent records found in the database."}
               </div>
             )}
           </CardContent>

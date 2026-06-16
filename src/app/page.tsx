@@ -1,5 +1,5 @@
 
-"use client"
+'use client';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -7,22 +7,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, AlertCircle, PlayCircle, Loader2 } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('admin@scholarlite.edu');
-  const [password, setPassword] = useState('password');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const auth = useAuth();
   const { user, loading: userLoading } = useUser();
   const { toast } = useToast();
 
-  // If already logged in (or in demo mode), redirect to dashboard
   useEffect(() => {
     if (!userLoading && user) {
       router.push('/dashboard');
@@ -32,7 +30,11 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) {
-      router.push('/dashboard');
+      toast({
+        variant: "destructive",
+        title: "Configuration Error",
+        description: "Firebase is not configured. Please add your environment variables.",
+      });
       return;
     }
     
@@ -49,10 +51,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoMode = () => {
-    router.push('/dashboard');
   };
 
   if (userLoading) {
@@ -72,16 +70,6 @@ export default function LoginPage() {
         <h1 className="text-4xl font-extrabold tracking-tight text-primary">ScholarLite</h1>
         <p className="text-muted-foreground max-w-xs">Secure, stable, and lightweight management for your school.</p>
       </div>
-
-      {!auth && (
-        <Alert variant="default" className="max-w-md mb-6 border-accent/50 bg-accent/5">
-          <AlertCircle className="h-4 w-4 text-accent" />
-          <AlertTitle className="text-accent">Development Mode</AlertTitle>
-          <AlertDescription>
-            Firebase is not configured. You can use the Demo Mode to explore the application features.
-          </AlertDescription>
-        </Alert>
-      )}
 
       <Card className="w-full max-w-md border-none shadow-xl">
         <CardHeader className="space-y-1">
@@ -121,16 +109,9 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            {auth ? (
-              <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
-                {loading ? "Authenticating..." : "Sign In"}
-              </Button>
-            ) : (
-              <Button className="w-full font-semibold h-11 bg-accent hover:bg-accent/90" type="button" onClick={handleDemoMode}>
-                <PlayCircle className="mr-2" size={20} />
-                Launch Demo Mode
-              </Button>
-            )}
+            <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
+              {loading ? "Authenticating..." : "Sign In"}
+            </Button>
             <div className="text-center text-xs text-muted-foreground">
               Forgot your password? <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
             </div>

@@ -1,12 +1,13 @@
-"use client"
+
+'use client';
 
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Eye } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Eye, UserCircle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -16,7 +17,6 @@ import { Student, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { MOCK_STUDENTS } from '@/lib/mock-data';
 
 export default function StudentsPage() {
   const { user } = useUser();
@@ -37,9 +37,7 @@ export default function StudentsPage() {
   const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
   const { data: students, loading } = useCollection<Student>(studentsQuery);
 
-  const displayStudents = students || MOCK_STUDENTS;
-
-  const filteredStudents = displayStudents.filter(s => 
+  const filteredStudents = (students || []).filter(s => 
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
     s.rollNumber.includes(searchTerm)
   );
@@ -62,11 +60,7 @@ export default function StudentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) {
-      toast({ title: "Demo Mode", description: "Save functionality is simulated in Demo Mode." });
-      setIsDialogOpen(false);
-      return;
-    }
+    if (!db) return;
     if (!formData.name || !formData.rollNumber) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Roll Number are required." });
       return;
@@ -97,10 +91,7 @@ export default function StudentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db) {
-      toast({ title: "Demo Mode", description: "Delete functionality is simulated in Demo Mode." });
-      return;
-    }
+    if (!db) return;
     if (!confirm("Are you sure you want to delete this student?")) return;
     const docRef = doc(db, 'students', id);
     deleteDoc(docRef)
@@ -133,7 +124,7 @@ export default function StudentsPage() {
         </div>
 
         <Card className="border-none shadow-sm">
-          <CardHeader>
+          <div className="p-6 border-b border-border/50">
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
@@ -143,11 +134,14 @@ export default function StudentsPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-          </CardHeader>
-          <CardContent>
-            {loading && db ? (
-              <div className="flex justify-center p-8 text-muted-foreground">Loading registry...</div>
-            ) : (
+          </div>
+          <CardContent className="p-6">
+            {loading ? (
+              <div className="flex justify-center p-8 text-muted-foreground flex-col items-center gap-2">
+                <Loader2 className="animate-spin" />
+                <span>Loading registry...</span>
+              </div>
+            ) : filteredStudents.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredStudents.map((student) => (
                   <Card key={student.id} className="border border-border/50 hover:shadow-md transition-all group">
@@ -156,7 +150,7 @@ export default function StudentsPage() {
                         <div className="flex gap-4">
                           <Avatar className="w-12 h-12 border-2 border-primary/10">
                             <AvatarImage src={`https://picsum.photos/seed/${student.id}/100/100`} />
-                            <AvatarFallback>{student.name[0]}</AvatarFallback>
+                            <AvatarFallback><UserCircle /></AvatarFallback>
                           </Avatar>
                           <div>
                             <h3 className="font-bold text-foreground group-hover:text-primary transition-colors">{student.name}</h3>
@@ -171,7 +165,6 @@ export default function StudentsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="gap-2"><Eye size={14} /> View Profile</DropdownMenuItem>
                             <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit Details</DropdownMenuItem>
                             <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
@@ -183,11 +176,17 @@ export default function StudentsPage() {
                           <p className="text-[10px] text-muted-foreground uppercase font-bold">Email</p>
                           <p className="text-xs font-medium truncate max-w-[120px]">{student.email || 'N/A'}</p>
                         </div>
-                        <Button variant="secondary" size="sm" className="h-8 text-xs font-semibold">View Stats</Button>
+                        <Button variant="secondary" size="sm" className="h-8 text-xs font-semibold" asChild>
+                           <Link href="/academics">View Stats</Link>
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
                 ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                {searchTerm ? "No students found matching your search." : "No student records found in the database."}
               </div>
             )}
           </CardContent>

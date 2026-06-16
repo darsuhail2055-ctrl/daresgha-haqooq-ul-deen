@@ -1,4 +1,5 @@
-"use client"
+
+'use client';
 
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -6,12 +7,11 @@ import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, GraduationCap, Loader2 } from 'lucide-react';
+import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, GraduationCap, Loader2, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
 import { User, Notice, Student } from '@/lib/types';
-import { MOCK_STUDENTS, MOCK_PARENTS, MOCK_NOTICES } from '@/lib/mock-data';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -38,59 +38,50 @@ export default function Dashboard() {
     );
   }
 
-  // userLoading is handled, and useUser hook returns a mock if Firebase is missing.
   if (!user) return null;
 
   const userData = user as unknown as User;
-  const role = userData.role || 'STUDENT';
-
-  // Fallback data for Development mode
-  const displayStudents = students || MOCK_STUDENTS;
-  const displayParents = parents || MOCK_PARENTS;
-  const displayNotices = notices || MOCK_NOTICES;
+  const role = userData.role || 'ADMIN';
 
   return (
     <DashboardLayout user={userData}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData.name.split(' ')[0]}!</h1>
+          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData.name || userData.email?.split('@')[0]}!</h1>
           <p className="text-muted-foreground mt-1">Here is what is happening in ScholarLite today.</p>
-          {!db && <Badge variant="outline" className="mt-2 border-accent text-accent">Demo Mode Active</Badge>}
         </div>
 
-        {/* Top Stats - Role Dependent */}
+        {/* Top Stats - Fully Functional */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {role === 'ADMIN' || role === 'TEACHER' ? (
             <>
               <StatCard 
                 title="Total Students" 
-                value={studentsLoading ? "..." : (displayStudents.length.toString())} 
+                value={studentsLoading ? "..." : (students?.length || 0).toString()} 
                 icon={<Users className="text-primary" />} 
-                trend={!db ? "Demo" : "Live"} 
+                trend="Live" 
               />
               <StatCard 
                 title="Linked Parents" 
-                value={parentsLoading ? "..." : (displayParents.length.toString())} 
-                icon={<ClipboardCheck className="text-accent" />} 
-                trend={!db ? "Demo" : "Live"} 
+                value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
+                icon={<Heart className="text-accent" />} 
+                trend="Live" 
               />
               <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-              <StatCard title="Active Notices" value={noticesLoading ? "..." : (displayNotices.length.toString())} icon={<Calendar className="text-accent" />} trend="Latest" />
+              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
             </>
           ) : (
             <>
               <StatCard title="Attendance" value="92%" icon={<ClipboardCheck className="text-primary" />} trend="High" />
               <StatCard title="Home Assignments" value="3 Pending" icon={<BookOpen className="text-accent" />} trend="Due this week" />
-              <StatCard title="Upcoming Exams" value="2" icon={<Calendar className="text-primary" />} trend="Starting Oct 15" />
+              <StatCard title="Upcoming Exams" value="2" icon={<Calendar className="text-primary" />} trend="Starting Soon" />
               <StatCard title="Recent Grade" value="A-" icon={<GraduationCap className="text-accent" />} trend="Mathematics" />
             </>
           )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Column */}
           <div className="lg:col-span-2 space-y-8">
-            {/* Notices Section */}
             <Card className="border-none shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-lg">Recent Notices</CardTitle>
@@ -101,7 +92,7 @@ export default function Dashboard() {
               <CardContent className="space-y-4">
                 {noticesLoading ? (
                   <div className="flex justify-center py-4"><Loader2 className="animate-spin text-muted-foreground" size={20} /></div>
-                ) : displayNotices && displayNotices.length > 0 ? displayNotices.map((notice) => (
+                ) : notices && notices.length > 0 ? notices.map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>
@@ -115,7 +106,6 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {/* Role specific content area */}
             {role === 'ADMIN' || role === 'TEACHER' ? (
               <Card className="border-none shadow-sm">
                 <CardHeader>
@@ -148,7 +138,6 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Sidebar Column */}
           <div className="space-y-8">
             <Card className="border-none shadow-sm">
               <CardHeader>
@@ -162,7 +151,9 @@ export default function Dashboard() {
                   <ScheduleItem time="10:30" subject="Recess" room="Cafeteria" variant="break" />
                   <ScheduleItem time="11:00" subject="History" room="Room 105" />
                 </div>
-                <Button variant="outline" className="w-full mt-2" size="sm">Full Timetable</Button>
+                <Button variant="outline" className="w-full mt-2" size="sm" asChild>
+                  <Link href="/timetable">Full Timetable</Link>
+                </Button>
               </CardContent>
             </Card>
 

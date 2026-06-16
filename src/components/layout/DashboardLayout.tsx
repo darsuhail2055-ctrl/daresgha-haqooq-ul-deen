@@ -1,10 +1,12 @@
-"use client"
+
+'use client';
 
 import { Navbar, MobileNav } from './Navbar';
-import { Role, User } from '@/lib/types';
+import { User } from '@/lib/types';
 import { Bell, Search, UserCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -34,10 +36,10 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
             
             <div className="h-8 w-px bg-border mx-2 hidden sm:block"></div>
             
-            <div className="flex items-center gap-3">
+            <Link href="/profile" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-semibold leading-none">{user.name}</p>
-                <p className="text-xs text-muted-foreground mt-1 capitalize">{user.role.toLowerCase()}</p>
+                <p className="text-sm font-semibold leading-none">{user.name || 'User'}</p>
+                <p className="text-xs text-muted-foreground mt-1 capitalize">{user.role?.toLowerCase() || 'Admin'}</p>
               </div>
               <div className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
                 {user.avatar ? (
@@ -46,7 +48,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
                   <UserCircle size={24} className="text-primary/60" />
                 )}
               </div>
-            </div>
+            </Link>
           </div>
         </header>
 

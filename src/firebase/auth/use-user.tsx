@@ -1,10 +1,14 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { useAuth } from '../provider';
-import { currentUser } from '@/lib/mock-data';
 
+/**
+ * Hook to manage and return the currently authenticated Firebase user.
+ * Removed demo fallback to ensure strict authentication.
+ */
 export function useUser() {
   const auth = useAuth();
   const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -12,8 +16,6 @@ export function useUser() {
 
   useEffect(() => {
     if (!auth) {
-      // DEVELOPMENT FALLBACK: Provide a mock user if Firebase is not configured
-      setUser(currentUser as any);
       setLoading(false);
       return;
     }

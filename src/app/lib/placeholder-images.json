@@ -1,0 +1,16 @@
+{
+  "placeholderImages": [
+    {
+      "id": "avatar-admin",
+      "description": "Professional male avatar",
+      "imageUrl": "https://picsum.photos/seed/admin/150/150",
+      "imageHint": "male avatar"
+    },
+    {
+      "id": "avatar-student",
+      "description": "Young student female avatar",
+      "imageUrl": "https://picsum.photos/seed/student/150/150",
+      "imageHint": "student avatar"
+    }
+  ]
+}

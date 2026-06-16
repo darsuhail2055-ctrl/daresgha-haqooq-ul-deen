@@ -1,4 +1,3 @@
-
 'use client';
 
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
@@ -15,12 +14,8 @@ export function initializeFirebase(): {
   firestore: Firestore | null; 
   auth: Auth | null 
 } {
-  // Pre-check: If no API key is provided, we cannot initialize Firebase.
-  // Returning nulls prevents the SDK from throwing 'auth/invalid-api-key' or 'app/no-app' errors.
-  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === '') {
-    if (typeof window !== 'undefined') {
-      console.warn('Firebase configuration is missing. Authentication and database features will be unavailable.');
-    }
+  // Check if API key exists. If not, we return nulls to avoid SDK crashes.
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey.trim() === '') {
     return { firebaseApp: null, firestore: null, auth: null };
   }
 
@@ -34,9 +29,7 @@ export function initializeFirebase(): {
 
     return { firebaseApp, firestore, auth };
   } catch (error) {
-    if (typeof window !== 'undefined') {
-      console.error('Error during Firebase initialization:', error);
-    }
+    console.error('Firebase initialization error:', error);
     return { firebaseApp: null, firestore: null, auth: null };
   }
 }

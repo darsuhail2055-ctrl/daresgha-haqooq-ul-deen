@@ -1,4 +1,3 @@
-
 "use client"
 
 import Link from 'next/link';
@@ -36,12 +35,14 @@ export function Navbar({ role }: { role: Role }) {
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
-      router.push('/');
+    } else {
+      localStorage.removeItem('scholarlite_demo_session');
     }
+    router.push('/');
   };
 
   const filteredItems = navItems.filter(item => 
-    item.roles.includes('ALL') || item.roles.includes(role)
+    item.roles.includes('ALL') || (role && item.roles.includes(role))
   );
 
   return (
@@ -80,7 +81,7 @@ export function Navbar({ role }: { role: Role }) {
 export function MobileNav({ role }: { role: Role }) {
   const pathname = usePathname();
   const filteredItems = navItems.filter(item => 
-    item.roles.includes('ALL') || item.roles.includes(role)
+    item.roles.includes('ALL') || (role && item.roles.includes(role))
   ).slice(0, 5); // Keep it small for mobile
 
   return (

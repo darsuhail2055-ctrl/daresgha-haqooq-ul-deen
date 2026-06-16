@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2 } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -28,12 +28,20 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // If Firebase is not configured, we use Development Fallback mode
     if (!auth) {
-      toast({
-        variant: "destructive",
-        title: "Configuration Missing",
-        description: "Please configure Firebase environment variables to enable login.",
-      });
+      setLoading(true);
+      // Simulate a small delay for realism
+      setTimeout(() => {
+        localStorage.setItem('scholarlite_demo_session', 'true');
+        toast({
+          title: "Development Mode Active",
+          description: "Firebase is not configured. Entering as a mock administrator.",
+        });
+        router.push('/dashboard');
+        setLoading(false);
+      }, 800);
       return;
     }
     
@@ -77,6 +85,15 @@ export default function LoginPage() {
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
+            {!auth && (
+              <Alert variant="default" className="bg-amber-50 border-amber-200 text-amber-800">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <AlertTitle>Development Mode</AlertTitle>
+                <AlertDescription className="text-xs">
+                  Firebase configuration not detected. Clicking "Sign In" will grant access using mock credentials.
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <div className="relative">
@@ -109,6 +126,7 @@ export default function LoginPage() {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
+              {loading ? <Loader2 className="animate-spin mr-2" size={18} /> : null}
               {loading ? "Authenticating..." : "Sign In"}
             </Button>
             

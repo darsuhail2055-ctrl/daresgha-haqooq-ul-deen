@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { useAuth } from '../provider';
 
 /**
  * Hook to manage and return the currently authenticated Firebase user.
- * Gracefully handles cases where the Auth service is not available.
+ * Provides a mock user if Firebase is not configured (Development Fallback).
  */
 export function useUser() {
   const auth = useAuth();
@@ -15,8 +14,16 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // If auth is null (e.g. invalid config), stop loading immediately.
+    // Development Fallback: If auth is unavailable, check if we've "logged in" via demo mode
     if (!auth) {
+      const isDemoSession = typeof window !== 'undefined' && localStorage.getItem('scholarlite_demo_session') === 'true';
+      if (isDemoSession) {
+        setUser({
+          uid: 'dev-admin',
+          email: 'admin@scholarlite.edu',
+          displayName: 'ScholarLite Admin',
+        } as any);
+      }
       setLoading(false);
       return;
     }

@@ -7,7 +7,7 @@ import { useAuth } from '../provider';
 
 /**
  * Hook to manage and return the currently authenticated Firebase user.
- * Removed mock fallback to ensure strict database connectivity.
+ * Gracefully handles cases where the Auth service is not available.
  */
 export function useUser() {
   const auth = useAuth();
@@ -15,6 +15,7 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // If auth is null (e.g. invalid config), stop loading immediately.
     if (!auth) {
       setLoading(false);
       return;

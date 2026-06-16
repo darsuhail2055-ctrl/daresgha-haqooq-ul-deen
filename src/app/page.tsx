@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, AlertCircle } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, AlertCircle, PlayCircle } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -23,11 +23,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) {
-      toast({
-        variant: "destructive",
-        title: "Connection Error",
-        description: "Authentication service is not available. Check your configuration.",
-      });
+      router.push('/dashboard');
       return;
     }
     
@@ -46,6 +42,10 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoMode = () => {
+    router.push('/dashboard');
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <div className="mb-8 flex flex-col items-center text-center space-y-2">
@@ -57,11 +57,11 @@ export default function LoginPage() {
       </div>
 
       {!auth && (
-        <Alert variant="destructive" className="max-w-md mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Configuration Required</AlertTitle>
+        <Alert variant="default" className="max-w-md mb-6 border-accent/50 bg-accent/5">
+          <AlertCircle className="h-4 w-4 text-accent" />
+          <AlertTitle className="text-accent">Development Mode</AlertTitle>
           <AlertDescription>
-            Firebase API key is missing. Please configure your Firebase environment variables to enable login.
+            Firebase is not configured. You can use the Demo Mode to explore the application features.
           </AlertDescription>
         </Alert>
       )}
@@ -104,9 +104,16 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button className="w-full font-semibold h-11" type="submit" disabled={loading || !auth}>
-              {loading ? "Authenticating..." : "Sign In"}
-            </Button>
+            {auth ? (
+              <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
+                {loading ? "Authenticating..." : "Sign In"}
+              </Button>
+            ) : (
+              <Button className="w-full font-semibold h-11 bg-accent hover:bg-accent/90" type="button" onClick={handleDemoMode}>
+                <PlayCircle className="mr-2" size={20} />
+                Launch Demo Mode
+              </Button>
+            )}
             <div className="text-center text-xs text-muted-foreground">
               Forgot your password? <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
             </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
 import { User, Notice, Student } from '@/lib/types';
+import { MOCK_STUDENTS, MOCK_PARENTS, MOCK_NOTICES } from '@/lib/mock-data';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -37,12 +38,16 @@ export default function Dashboard() {
     );
   }
 
-  if (!user) {
-    return <div className="flex items-center justify-center h-screen">Unauthorized</div>;
-  }
+  // userLoading is handled, and useUser hook returns a mock if Firebase is missing.
+  if (!user) return null;
 
   const userData = user as unknown as User;
   const role = userData.role || 'STUDENT';
+
+  // Fallback data for Development mode
+  const displayStudents = students || MOCK_STUDENTS;
+  const displayParents = parents || MOCK_PARENTS;
+  const displayNotices = notices || MOCK_NOTICES;
 
   return (
     <DashboardLayout user={userData}>
@@ -50,6 +55,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-bold text-primary">Welcome back, {userData.name.split(' ')[0]}!</h1>
           <p className="text-muted-foreground mt-1">Here is what is happening in ScholarLite today.</p>
+          {!db && <Badge variant="outline" className="mt-2 border-accent text-accent">Demo Mode Active</Badge>}
         </div>
 
         {/* Top Stats - Role Dependent */}
@@ -58,18 +64,18 @@ export default function Dashboard() {
             <>
               <StatCard 
                 title="Total Students" 
-                value={studentsLoading ? "..." : (students?.length.toString() || "0")} 
+                value={studentsLoading ? "..." : (displayStudents.length.toString())} 
                 icon={<Users className="text-primary" />} 
-                trend={studentsLoading ? "" : "Live Count"} 
+                trend={!db ? "Demo" : "Live"} 
               />
               <StatCard 
                 title="Linked Parents" 
-                value={parentsLoading ? "..." : (parents?.length.toString() || "0")} 
+                value={parentsLoading ? "..." : (displayParents.length.toString())} 
                 icon={<ClipboardCheck className="text-accent" />} 
-                trend="Database Records" 
+                trend={!db ? "Demo" : "Live"} 
               />
               <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length.toString() || "0")} icon={<Calendar className="text-accent" />} trend="Latest" />
+              <StatCard title="Active Notices" value={noticesLoading ? "..." : (displayNotices.length.toString())} icon={<Calendar className="text-accent" />} trend="Latest" />
             </>
           ) : (
             <>
@@ -95,7 +101,7 @@ export default function Dashboard() {
               <CardContent className="space-y-4">
                 {noticesLoading ? (
                   <div className="flex justify-center py-4"><Loader2 className="animate-spin text-muted-foreground" size={20} /></div>
-                ) : notices && notices.length > 0 ? notices.map((notice) => (
+                ) : displayNotices && displayNotices.length > 0 ? displayNotices.map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>
@@ -104,7 +110,7 @@ export default function Dashboard() {
                     <p className="text-sm text-muted-foreground line-clamp-2">{notice.content}</p>
                   </div>
                 )) : (
-                  <p className="text-sm text-muted-foreground italic">No recent notices found in the database.</p>
+                  <p className="text-sm text-muted-foreground italic">No recent notices found.</p>
                 )}
               </CardContent>
             </Card>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -16,6 +16,7 @@ import { collection, doc, setDoc, query, where } from 'firebase/firestore';
 import { Student, AttendanceRecord, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { MOCK_STUDENTS } from '@/lib/mock-data';
 
 export default function AttendancePage() {
   const { user } = useUser();
@@ -27,6 +28,8 @@ export default function AttendancePage() {
 
   const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
   const { data: students } = useCollection<Student>(studentsQuery);
+
+  const displayStudents = students || MOCK_STUDENTS;
 
   const dateString = format(date, "yyyy-MM-dd");
   const recordsQuery = useMemoFirebase(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
@@ -46,7 +49,10 @@ export default function AttendancePage() {
   };
 
   const handleSaveAttendance = () => {
-    if (!db) return;
+    if (!db) {
+      toast({ title: "Demo Mode", description: "Attendance save is simulated in Demo Mode." });
+      return;
+    }
     setSaving(true);
     
     const promises = Object.entries(attendance).map(([studentId, status]) => {
@@ -75,20 +81,6 @@ export default function AttendancePage() {
   const userData = user as unknown as User;
   const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
 
-  if (!db) {
-    return (
-      <DashboardLayout user={userData}>
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Configuration Required</AlertTitle>
-          <AlertDescription>
-            Firebase is not yet configured. Please add your Firebase credentials to the environment variables to use the Attendance Tracker.
-          </AlertDescription>
-        </Alert>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <DashboardLayout user={userData}>
       <div className="space-y-6">
@@ -96,6 +88,7 @@ export default function AttendancePage() {
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
             <p className="text-muted-foreground">Daily logs and management</p>
+            {!db && <Badge variant="outline" className="mt-1 border-accent text-accent">Demo Mode</Badge>}
           </div>
           
           <div className="flex items-center gap-2">
@@ -131,7 +124,7 @@ export default function AttendancePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {students?.map((student) => (
+                  {displayStudents.map((student) => (
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.name}</TableCell>
                       <TableCell>{student.rollNumber}</TableCell>
@@ -161,17 +154,10 @@ export default function AttendancePage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {(!students || students.length === 0) && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground italic">
-                        No students found in the registry.
-                      </TableCell>
-                    </TableRow>
-                  )}
                 </TableBody>
               </Table>
               <div className="mt-6 flex justify-end">
-                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving || !students || students.length === 0}>
+                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving || displayStudents.length === 0}>
                   {saving ? "Saving..." : "Save Attendance"}
                 </Button>
               </div>

@@ -16,6 +16,7 @@ import { Parent, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { MOCK_PARENTS } from '@/lib/mock-data';
 
 export default function ParentsPage() {
   const { user } = useUser();
@@ -35,13 +36,12 @@ export default function ParentsPage() {
   const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
   const { data: parents, loading } = useCollection<Parent>(parentsQuery);
 
-  const filteredParents = useMemoFirebase(() => {
-    if (!parents) return [];
-    return parents.filter(p => 
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      p.email.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [parents, searchTerm]);
+  const displayParents = parents || MOCK_PARENTS;
+
+  const filteredParents = displayParents.filter(p => 
+    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    p.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const handleOpenDialog = (parent?: Parent) => {
     if (parent) {
@@ -60,7 +60,11 @@ export default function ParentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) return;
+    if (!db) {
+      toast({ title: "Demo Mode", description: "Save functionality is simulated in Demo Mode." });
+      setIsDialogOpen(false);
+      return;
+    }
     if (!formData.name || !formData.email) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Email are required." });
       return;
@@ -73,7 +77,7 @@ export default function ParentsPage() {
       ...formData,
       id: parentId,
       studentIds: formData.studentIds || [],
-    };
+    } as Parent;
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
@@ -91,7 +95,11 @@ export default function ParentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db || !confirm("Are you sure you want to delete this parent?")) return;
+    if (!db) {
+      toast({ title: "Demo Mode", description: "Delete functionality is simulated in Demo Mode." });
+      return;
+    }
+    if (!confirm("Are you sure you want to delete this parent?")) return;
     const docRef = doc(db, 'parents', id);
     deleteDoc(docRef)
       .then(() => {
@@ -135,7 +143,7 @@ export default function ParentsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {loading && db ? (
               <div className="flex justify-center p-8">Loading parents...</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

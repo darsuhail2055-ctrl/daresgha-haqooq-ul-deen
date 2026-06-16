@@ -1,4 +1,4 @@
-import { Student, User, Notice, Homework } from './types';
+import { Student, User, Notice, Homework, Parent } from './types';
 
 export const currentUser: User = {
   id: 'user-1',
@@ -7,50 +7,34 @@ export const currentUser: User = {
   role: 'ADMIN',
 };
 
+export const MOCK_PARENTS: Parent[] = [
+  {
+    id: 'p1',
+    name: 'Robert Davis',
+    email: 'robert@parent.com',
+    phone: '555-0123',
+    studentIds: ['s1', 's2']
+  }
+];
+
 export const MOCK_STUDENTS: Student[] = [
   {
     id: 's1',
     name: 'Emily Davis',
     email: 'emily@student.com',
-    role: 'STUDENT',
     rollNumber: '101',
     className: 'Grade 5',
     section: 'A',
     parentId: 'p1',
-    attendance: [
-      { date: '2023-10-01', status: 'Present' },
-      { date: '2023-10-02', status: 'Present' },
-      { date: '2023-10-03', status: 'Absent' },
-      { date: '2023-10-04', status: 'Late' },
-    ],
-    grades: [
-      { subject: 'Mathematics', grade: 92, comments: 'Excellent problem solving skills.' },
-      { subject: 'Science', grade: 88, comments: 'Great grasp of concepts.' },
-    ],
-    entryExitLogs: [
-      { date: '2023-10-01', entryTime: '08:00 AM', exitTime: '03:00 PM' },
-      { date: '2023-10-02', entryTime: '07:55 AM', exitTime: '03:05 PM' },
-    ],
   },
   {
     id: 's2',
     name: 'James Smith',
     email: 'james@student.com',
-    role: 'STUDENT',
     rollNumber: '102',
     className: 'Grade 5',
     section: 'A',
     parentId: 'p1',
-    attendance: [
-      { date: '2023-10-01', status: 'Present' },
-      { date: '2023-10-02', status: 'Present' },
-    ],
-    grades: [
-      { subject: 'Mathematics', grade: 75, comments: 'Needs more practice in algebra.' },
-    ],
-    entryExitLogs: [
-      { date: '2023-10-01', entryTime: '08:15 AM', exitTime: '03:10 PM' },
-    ],
   }
 ];
 

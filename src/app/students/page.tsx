@@ -16,6 +16,7 @@ import { Student, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { MOCK_STUDENTS } from '@/lib/mock-data';
 
 export default function StudentsPage() {
   const { user } = useUser();
@@ -36,13 +37,12 @@ export default function StudentsPage() {
   const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
   const { data: students, loading } = useCollection<Student>(studentsQuery);
 
-  const filteredStudents = useMemoFirebase(() => {
-    if (!students) return [];
-    return students.filter(s => 
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      s.rollNumber.includes(searchTerm)
-    );
-  }, [students, searchTerm]);
+  const displayStudents = students || MOCK_STUDENTS;
+
+  const filteredStudents = displayStudents.filter(s => 
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    s.rollNumber.includes(searchTerm)
+  );
 
   const handleOpenDialog = (student?: Student) => {
     if (student) {
@@ -62,7 +62,11 @@ export default function StudentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) return;
+    if (!db) {
+      toast({ title: "Demo Mode", description: "Save functionality is simulated in Demo Mode." });
+      setIsDialogOpen(false);
+      return;
+    }
     if (!formData.name || !formData.rollNumber) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Roll Number are required." });
       return;
@@ -93,7 +97,11 @@ export default function StudentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db || !confirm("Are you sure you want to delete this student?")) return;
+    if (!db) {
+      toast({ title: "Demo Mode", description: "Delete functionality is simulated in Demo Mode." });
+      return;
+    }
+    if (!confirm("Are you sure you want to delete this student?")) return;
     const docRef = doc(db, 'students', id);
     deleteDoc(docRef)
       .then(() => {
@@ -137,7 +145,7 @@ export default function StudentsPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {loading && db ? (
               <div className="flex justify-center p-8 text-muted-foreground">Loading registry...</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

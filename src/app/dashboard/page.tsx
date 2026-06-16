@@ -1,31 +1,46 @@
+
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { currentUser, MOCK_STUDENTS, MOCK_NOTICES, MOCK_HOMEWORK } from '@/lib/mock-data';
+import { useUser, useCollection, useFirestore } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, Clock, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { User, Notice, Student, Homework } from '@/lib/types';
 
 export default function Dashboard() {
+  const { user, loading: userLoading } = useUser();
+  const db = useFirestore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) return null;
+  const studentsQuery = useMemo(() => db ? collection(db, 'students') : null, [db]);
+  const noticesQuery = useMemo(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
+  
+  const { data: students } = useCollection<Student>(studentsQuery);
+  const { data: notices } = useCollection<Notice>(noticesQuery);
 
-  const role = currentUser.role;
+  if (!mounted || userLoading) return null;
+  if (!user) {
+    return <div className="flex items-center justify-center h-screen">Unauthorized</div>;
+  }
+
+  const role = (user as any).role || 'STUDENT';
+  const userData = user as unknown as User;
 
   return (
-    <DashboardLayout user={currentUser}>
+    <DashboardLayout user={userData}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {currentUser.name.split(' ')[0]}!</h1>
+          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData.name.split(' ')[0]}!</h1>
           <p className="text-muted-foreground mt-1">Here is what is happening in ScholarLite today.</p>
         </div>
 
@@ -33,7 +48,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {role === 'ADMIN' && (
             <>
-              <StatCard title="Total Students" value="102" icon={<Users className="text-primary" />} trend="+2 this month" />
+              <StatCard title="Total Students" value={students?.length.toString() || "0"} icon={<Users className="text-primary" />} trend="+2 this month" />
               <StatCard title="Average Attendance" value="94.2%" icon={<ClipboardCheck className="text-accent" />} trend="Stable" />
               <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="All present" />
               <StatCard title="Classes" value="8" icon={<Calendar className="text-accent" />} trend="Active" />
@@ -61,7 +76,7 @@ export default function Dashboard() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                {MOCK_NOTICES.map((notice) => (
+                {notices && notices.length > 0 ? notices.map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>
@@ -69,7 +84,9 @@ export default function Dashboard() {
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">{notice.content}</p>
                   </div>
-                ))}
+                )) : (
+                  <p className="text-sm text-muted-foreground italic">No recent notices.</p>
+                )}
               </CardContent>
             </Card>
 
@@ -77,23 +94,21 @@ export default function Dashboard() {
             {role === 'ADMIN' ? (
               <Card className="border-none shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg">Recent Activity Logs</CardTitle>
+                  <CardTitle className="text-lg">Quick Actions</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="space-y-6">
-                    {MOCK_STUDENTS[0].entryExitLogs.map((log, i) => (
-                      <div key={i} className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-primary">
-                          <Clock size={20} />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium">{MOCK_STUDENTS[0].name} entered school</p>
-                          <p className="text-xs text-muted-foreground">{log.date} at {log.entryTime}</p>
-                        </div>
-                        <Badge variant="outline" className="text-xs">Entry</Badge>
-                      </div>
-                    ))}
-                  </div>
+                <CardContent className="grid grid-cols-2 gap-4">
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                    <Link href="/students">
+                      <Users size={20} />
+                      <span>Manage Students</span>
+                    </Link>
+                  </Button>
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                    <Link href="/attendance">
+                      <ClipboardCheck size={20} />
+                      <span>Track Attendance</span>
+                    </Link>
+                  </Button>
                 </CardContent>
               </Card>
             ) : (
@@ -102,18 +117,7 @@ export default function Dashboard() {
                   <CardTitle className="text-lg">Upcoming Homework</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {MOCK_HOMEWORK.map((hw) => (
-                    <div key={hw.id} className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/30 transition-all">
-                      <div>
-                        <p className="font-semibold">{hw.subject}</p>
-                        <p className="text-sm text-muted-foreground">{hw.description}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs font-medium text-destructive">Due {hw.dueDate}</p>
-                        <Button variant="link" size="sm" className="h-auto p-0 mt-1">Submit</Button>
-                      </div>
-                    </div>
-                  ))}
+                   <p className="text-sm text-muted-foreground italic">No pending homework assignments.</p>
                 </CardContent>
               </Card>
             )}

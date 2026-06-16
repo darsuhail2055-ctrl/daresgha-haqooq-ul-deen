@@ -1,0 +1,214 @@
+"use client"
+
+import { useState } from 'react';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { Parent, User } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
+export default function ParentsPage() {
+  const { user } = useUser();
+  const db = useFirestore();
+  const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingParent, setEditingParent] = useState<Parent | null>(null);
+  
+  const [formData, setFormData] = useState<Partial<Parent>>({
+    name: '',
+    email: '',
+    phone: '',
+    studentIds: [],
+  });
+
+  const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
+  const { data: parents, loading } = useCollection<Parent>(parentsQuery);
+
+  const filteredParents = useMemoFirebase(() => {
+    if (!parents) return [];
+    return parents.filter(p => 
+      p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      p.email.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [parents, searchTerm]);
+
+  const handleOpenDialog = (parent?: Parent) => {
+    if (parent) {
+      setEditingParent(parent);
+      setFormData(parent);
+    } else {
+      setEditingParent(null);
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        studentIds: [],
+      });
+    }
+    setIsDialogOpen(true);
+  };
+
+  const handleSave = () => {
+    if (!db) return;
+    if (!formData.name || !formData.email) {
+      toast({ variant: "destructive", title: "Missing fields", description: "Name and Email are required." });
+      return;
+    }
+
+    const parentId = editingParent?.id || `p_${Date.now()}`;
+    const docRef = doc(db, 'parents', parentId);
+    
+    const payload = {
+      ...formData,
+      id: parentId,
+      studentIds: formData.studentIds || [],
+    };
+
+    setDoc(docRef, payload, { merge: true })
+      .then(() => {
+        toast({ title: editingParent ? "Parent updated" : "Parent added", description: `${formData.name} has been saved.` });
+        setIsDialogOpen(false);
+      })
+      .catch(async (err) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: editingParent ? 'update' : 'create',
+          requestResourceData: payload,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!db || !confirm("Are you sure you want to delete this parent?")) return;
+    const docRef = doc(db, 'parents', id);
+    deleteDoc(docRef)
+      .then(() => {
+        toast({ title: "Parent deleted", description: "The record has been removed." });
+      })
+      .catch(async (err) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  };
+
+  if (!user) return null;
+
+  return (
+    <DashboardLayout user={user as unknown as User}>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-primary">Parent Management</h1>
+            <p className="text-muted-foreground">Manage parent contacts and link them to students.</p>
+          </div>
+          <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
+            <Plus size={18} />
+            Add New Parent
+          </Button>
+        </div>
+
+        <Card className="border-none shadow-sm">
+          <CardHeader>
+            <div className="relative max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
+              <Input 
+                placeholder="Search parents..." 
+                className="pl-10 h-10" 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex justify-center p-8">Loading parents...</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredParents.map((parent) => (
+                  <Card key={parent.id} className="border border-border/50 hover:shadow-md transition-all">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between">
+                        <div className="flex gap-4">
+                          <Avatar className="w-12 h-12 border-2 border-primary/10">
+                            <AvatarFallback><UserIcon size={20} /></AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <h3 className="font-bold text-foreground">{parent.name}</h3>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                              <Mail size={12} /> {parent.email}
+                            </div>
+                            {parent.phone && (
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                                <Phone size={12} /> {parent.phone}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreVertical size={16} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Edit</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                      <div className="mt-4 pt-4 border-t border-border">
+                        <p className="text-[10px] text-muted-foreground uppercase font-bold">Linked Students</p>
+                        <p className="text-xs mt-1">{parent.studentIds?.length || 0} students linked</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>{editingParent ? 'Edit Parent' : 'Add New Parent'}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="name">Full Name</Label>
+              <Input id="name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="phone">Phone Number</Label>
+              <Input id="phone" value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSave}>Save Parent</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </DashboardLayout>
+  );
+}

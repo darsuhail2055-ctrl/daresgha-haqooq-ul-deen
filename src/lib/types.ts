@@ -1,3 +1,4 @@
+
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT';
 
 export interface User {
@@ -8,32 +9,29 @@ export interface User {
   avatar?: string;
 }
 
-export interface Student extends User {
-  role: 'STUDENT';
+export interface Student {
+  id: string;
+  name: string;
+  email: string;
   rollNumber: string;
   className: string;
   section: string;
-  parentId: string;
-  attendance: AttendanceRecord[];
-  grades: GradeRecord[];
-  entryExitLogs: LogRecord[];
+  parentId?: string;
+}
+
+export interface Parent {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  studentIds: string[];
 }
 
 export interface AttendanceRecord {
+  id?: string;
+  studentId: string;
   date: string;
   status: 'Present' | 'Absent' | 'Late';
-}
-
-export interface GradeRecord {
-  subject: string;
-  grade: number;
-  comments?: string;
-}
-
-export interface LogRecord {
-  date: string;
-  entryTime?: string;
-  exitTime?: string;
 }
 
 export interface Notice {
@@ -50,4 +48,16 @@ export interface Homework {
   description: string;
   dueDate: string;
   className: string;
+}
+
+export interface GradeRecord {
+  subject: string;
+  grade: number;
+  comments?: string;
+}
+
+export interface LogRecord {
+  date: string;
+  entryTime?: string;
+  exitTime?: string;
 }

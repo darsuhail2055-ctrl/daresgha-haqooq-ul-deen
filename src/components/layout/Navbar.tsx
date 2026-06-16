@@ -1,11 +1,14 @@
+
 "use client"
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { BookOpen, Calendar, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Megaphone, Users } from 'lucide-react';
+import { BookOpen, Calendar, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Megaphone, Users, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Role } from '@/lib/types';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 interface NavItem {
   label: string;
@@ -17,6 +20,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard size={18} />, roles: ['ALL'] },
   { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['ADMIN', 'TEACHER'] },
+  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['ADMIN', 'TEACHER'] },
   { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
   { label: 'Homework', href: '/homework', icon: <BookOpen size={18} />, roles: ['TEACHER', 'STUDENT', 'PARENT'] },
   { label: 'Notices', href: '/notices', icon: <Megaphone size={18} />, roles: ['ALL'] },
@@ -26,6 +30,15 @@ const navItems: NavItem[] = [
 
 export function Navbar({ role }: { role: Role }) {
   const pathname = usePathname();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+      router.push('/');
+    }
+  };
 
   const filteredItems = navItems.filter(item => 
     item.roles.includes('ALL') || item.roles.includes(role)
@@ -55,11 +68,9 @@ export function Navbar({ role }: { role: Role }) {
       </div>
 
       <div className="p-4 border-t border-border">
-        <Button variant="ghost" className="w-full justify-start text-muted-foreground hover:text-destructive transition-colors gap-3 px-4 py-3 h-auto" asChild>
-          <Link href="/">
-            <LogOut size={18} />
-            Logout
-          </Link>
+        <Button variant="ghost" onClick={handleLogout} className="w-full justify-start text-muted-foreground hover:text-destructive transition-colors gap-3 px-4 py-3 h-auto">
+          <LogOut size={18} />
+          Logout
         </Button>
       </div>
     </nav>

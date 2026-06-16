@@ -1,8 +1,9 @@
+
 "use client"
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { currentUser, MOCK_STUDENTS } from '@/lib/mock-data';
+import { useUser, useFirestore, useCollection } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -12,24 +13,71 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { collection, doc, setDoc, query, where } from 'firebase/firestore';
+import { Student, AttendanceRecord, User } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AttendancePage() {
+  const { user } = useUser();
+  const db = useFirestore();
+  const { toast } = useToast();
   const [date, setDate] = useState<Date>(new Date());
   const [attendance, setAttendance] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  const studentsQuery = useMemo(() => db ? collection(db, 'students') : null, [db]);
+  const { data: students } = useCollection<Student>(studentsQuery);
+
+  const dateString = format(date, "yyyy-MM-dd");
+  const recordsQuery = useMemo(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
+  const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
+
+  // Sync loaded records to local state
+  useMemo(() => {
+    if (records) {
+      const map: Record<string, string> = {};
+      records.forEach(r => map[r.studentId] = r.status);
+      setAttendance(map);
+    }
+  }, [records]);
 
   const handleStatusChange = (studentId: string, status: string) => {
     setAttendance(prev => ({ ...prev, [studentId]: status }));
   };
 
-  const isAdminOrTeacher = currentUser.role === 'ADMIN' || currentUser.role === 'TEACHER';
+  const handleSaveAttendance = async () => {
+    if (!db) return;
+    setSaving(true);
+    try {
+      const promises = Object.entries(attendance).map(([studentId, status]) => {
+        const id = `${dateString}_${studentId}`;
+        const docRef = doc(db, 'attendance', id);
+        return setDoc(docRef, {
+          studentId,
+          date: dateString,
+          status
+        }, { merge: true });
+      });
+      await Promise.all(promises);
+      toast({ title: "Success", description: "Attendance records saved." });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Save failed", description: error.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!user) return null;
+  const userData = user as unknown as User;
+  const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
 
   return (
-    <DashboardLayout user={currentUser}>
+    <DashboardLayout user={userData}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Daily logs for Grade 5 - Section A</p>
+            <p className="text-muted-foreground">Daily logs and management</p>
           </div>
           
           <div className="flex items-center gap-2">
@@ -65,7 +113,7 @@ export default function AttendancePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {MOCK_STUDENTS.map((student) => (
+                  {students?.map((student) => (
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.name}</TableCell>
                       <TableCell>{student.rollNumber}</TableCell>
@@ -98,55 +146,21 @@ export default function AttendancePage() {
                 </TableBody>
               </Table>
               <div className="mt-6 flex justify-end">
-                <Button className="px-8 font-semibold">Save Attendance</Button>
+                <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving}>
+                  {saving ? "Saving..." : "Save Attendance"}
+                </Button>
               </div>
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle>Attendance History</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {MOCK_STUDENTS[0].attendance.map((record, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-md bg-muted/30">
-                      <span className="text-sm font-medium">{record.date}</span>
-                      <Badge variant={record.status === 'Present' ? 'default' : record.status === 'Absent' ? 'destructive' : 'secondary'}>
-                        {record.status}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle>Entry & Exit Logs</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {MOCK_STUDENTS[0].entryExitLogs.map((log, i) => (
-                    <div key={i} className="p-3 rounded-md border border-border">
-                      <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase">{log.date}</p>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                          <span className="text-sm">In: {log.entryTime}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                          <span className="text-sm">Out: {log.exitTime}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <Card className="border-none shadow-sm">
+            <CardHeader>
+              <CardTitle>My Attendance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground text-sm">Attendance view for individual students/parents is tied to their profile.</p>
+            </CardContent>
+          </Card>
         )}
       </div>
     </DashboardLayout>

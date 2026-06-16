@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
 import { User, Notice, Student } from '@/lib/types';
+import { MOCK_NOTICES, MOCK_STUDENTS, MOCK_PARENTS } from '@/lib/mock-data';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -38,37 +39,40 @@ export default function Dashboard() {
     );
   }
 
-  if (!user) return null;
+  // Fallback to mock data if database is not configured
+  const displayStudents = students || MOCK_STUDENTS;
+  const displayParents = parents || MOCK_PARENTS;
+  const displayNotices = notices || MOCK_NOTICES;
 
   const userData = user as unknown as User;
-  const role = userData.role || 'ADMIN';
+  const role = userData?.role || 'ADMIN';
 
   return (
     <DashboardLayout user={userData}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData.name || userData.email?.split('@')[0]}!</h1>
+          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name || userData?.email?.split('@')[0] || 'Admin'}!</h1>
           <p className="text-muted-foreground mt-1">Here is what is happening in ScholarLite today.</p>
+          {!db && <Badge variant="outline" className="mt-2 border-accent text-accent">Development Mode</Badge>}
         </div>
 
-        {/* Top Stats - Fully Functional */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {role === 'ADMIN' || role === 'TEACHER' ? (
             <>
               <StatCard 
                 title="Total Students" 
-                value={studentsLoading ? "..." : (students?.length || 0).toString()} 
+                value={studentsLoading && db ? "..." : (displayStudents.length).toString()} 
                 icon={<Users className="text-primary" />} 
                 trend="Live" 
               />
               <StatCard 
                 title="Linked Parents" 
-                value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
+                value={parentsLoading && db ? "..." : (displayParents.length).toString()} 
                 icon={<Heart className="text-accent" />} 
                 trend="Live" 
               />
               <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-              <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
+              <StatCard title="Active Notices" value={noticesLoading && db ? "..." : (displayNotices.length).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
             </>
           ) : (
             <>
@@ -90,9 +94,9 @@ export default function Dashboard() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                {noticesLoading ? (
+                {noticesLoading && db ? (
                   <div className="flex justify-center py-4"><Loader2 className="animate-spin text-muted-foreground" size={20} /></div>
-                ) : notices && notices.length > 0 ? notices.map((notice) => (
+                ) : displayNotices.length > 0 ? displayNotices.slice(0, 3).map((notice) => (
                   <div key={notice.id} className="p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="font-semibold text-primary">{notice.title}</h3>

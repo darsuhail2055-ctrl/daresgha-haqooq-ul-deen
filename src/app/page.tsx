@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2 } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, Play } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -22,18 +22,21 @@ export default function LoginPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!userLoading && user) {
+    // In development mode (no auth instance), useUser returns a mock user immediately.
+    // However, we want to stay on the login page until the user clicks "Launch Demo"
+    // unless they are already "logged in" via Firebase.
+    if (!userLoading && user && auth) {
       router.push('/dashboard');
     }
-  }, [user, userLoading, router]);
+  }, [user, userLoading, router, auth]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) {
       toast({
         variant: "destructive",
-        title: "Configuration Error",
-        description: "Firebase is not configured. Please add your environment variables.",
+        title: "Configuration Missing",
+        description: "Please use Demo Mode or configure Firebase environment variables.",
       });
       return;
     }
@@ -51,6 +54,10 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLaunchDemo = () => {
+    router.push('/dashboard');
   };
 
   if (userLoading) {
@@ -82,11 +89,11 @@ export default function LoginPage() {
               <Label htmlFor="email">Email</Label>
               <div className="relative">
                 <UserCircle className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <Input 
+                <input 
                   id="email" 
                   type="email" 
                   placeholder="admin@scholarlite.edu" 
-                  className="pl-10"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required 
@@ -97,13 +104,13 @@ export default function LoginPage() {
               <Label htmlFor="password">Password</Label>
               <div className="relative">
                 <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <Input 
+                <input 
                   id="password" 
                   type="password" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required 
-                  className="pl-10"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
                 />
               </div>
             </div>
@@ -112,6 +119,14 @@ export default function LoginPage() {
             <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
               {loading ? "Authenticating..." : "Sign In"}
             </Button>
+            
+            {!auth && (
+              <Button variant="secondary" className="w-full gap-2 font-bold" onClick={handleLaunchDemo} type="button">
+                <Play size={16} fill="currentColor" />
+                Launch Demo Mode
+              </Button>
+            )}
+
             <div className="text-center text-xs text-muted-foreground">
               Forgot your password? <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
             </div>

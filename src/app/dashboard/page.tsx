@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ClipboardCheck, ArrowRight, BookOpen, GraduationCap, Loader2, Heart } from 'lucide-react';
+import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy } from 'firebase/firestore';
@@ -39,10 +38,9 @@ export default function Dashboard() {
   }
 
   const userData = user as unknown as User;
-  const role = userData?.role || 'ADMIN';
 
   return (
-    <DashboardLayout user={userData}>
+    <DashboardLayout user={userData || { name: 'User', role: 'ADMIN' }}>
       <div className="space-y-8">
         <div>
           <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name || userData?.email?.split('@')[0] || 'User'}!</h1>

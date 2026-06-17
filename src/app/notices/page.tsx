@@ -1,3 +1,4 @@
+
 "use client"
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -31,7 +32,12 @@ export default function NoticesPage() {
     audience: 'ALL'
   });
 
-  const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc')) : null, [db]);
+  const noticesQuery = useMemoFirebase(() => {
+    // Only query if both db and user are ready to prevent permission errors
+    if (!db || !user) return null;
+    return query(collection(db, 'notices'), orderBy('date', 'desc'));
+  }, [db, user]);
+
   const { data: notices, loading } = useCollection<Notice>(noticesQuery);
 
   const filteredNotices = (notices || []).filter(n => 

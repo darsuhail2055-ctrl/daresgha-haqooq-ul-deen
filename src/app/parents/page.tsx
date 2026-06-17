@@ -34,7 +34,12 @@ export default function ParentsPage() {
     studentIds: [],
   });
 
-  const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
+  const parentsQuery = useMemoFirebase(() => {
+    // Only query if both db and user are ready to prevent permission errors
+    if (!db || !user) return null;
+    return collection(db, 'parents');
+  }, [db, user]);
+
   const { data: parents, loading } = useCollection<Parent>(parentsQuery);
 
   const filteredParents = (parents || []).filter(p => 

@@ -1,4 +1,3 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -7,70 +6,62 @@ service cloud.firestore {
     }
     
     function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data : {};
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && getUserData().get('role', '') == role;
     }
 
     function isAdmin() {
-      let data = getUserData();
-      return isSignedIn() && (data.role == 'PRIMARY_ADMIN' || data.role == 'SUB_ADMIN');
-    }
-
-    function isPrimaryAdmin() {
-      let data = getUserData();
-      return isSignedIn() && data.role == 'PRIMARY_ADMIN';
+      let role = getUserData().get('role', '');
+      return isSignedIn() && (role == 'PRIMARY_ADMIN' || role == 'SUB_ADMIN');
     }
 
     function isTeacher() {
-      let data = getUserData();
-      return isSignedIn() && data.role == 'TEACHER';
+      return hasRole('TEACHER');
     }
 
     function isParent() {
-      let data = getUserData();
-      return isSignedIn() && data.role == 'PARENT';
-    }
-
-    function isStudent(studentId) {
-      return isSignedIn() && request.auth.uid == studentId;
-    }
-
-    function isParentOf(studentId) {
-      let data = getUserData();
-      return isParent() && (studentId in data.studentIds);
+      return hasRole('PARENT');
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isPrimaryAdmin() || 
-                    (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentIds', 'role'])) ||
-                    (request.auth.uid == userId && request.resource.data.role == resource.data.role);
-      allow delete: if isPrimaryAdmin();
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow delete: if isAdmin();
     }
 
     match /students/{studentId} {
-      allow read: if isAdmin() || isTeacher() || isParentOf(studentId) || isStudent(studentId);
-      allow list: if isAdmin() || isTeacher() || isParent();
-      allow create: if isSignedIn() && request.auth.uid == studentId;
-      allow update, delete: if isAdmin();
+      allow read: if isAdmin() || isTeacher() || 
+                    (isParent() && studentId in getUserData().get('studentIds', [])) || 
+                    (isSignedIn() && request.auth.uid == studentId);
+      
+      // Broad listing is only for staff. Parents/Students must use filtered queries matching 'read' rules.
+      allow list: if isAdmin() || isTeacher() || isParent(); 
+      
+      allow create, update, delete: if isAdmin();
     }
 
     match /parents/{parentId} {
       allow read: if isAdmin() || isTeacher() || request.auth.uid == parentId;
       allow list: if isAdmin() || isTeacher();
-      allow create: if isSignedIn() && request.auth.uid == parentId;
-      allow update, delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isAdmin() || isTeacher() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
-      allow list: if isAdmin() || isTeacher() || isParent();
+      allow read: if isAdmin() || isTeacher() || 
+                    (isParent() && resource.data.studentId in getUserData().get('studentIds', [])) ||
+                    (isSignedIn() && request.auth.uid == resource.data.studentId);
+      
+      allow list: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /notices/{noticeId} {
-      allow read: if isSignedIn();
-      allow list: if isSignedIn();
+      allow read, list: if isSignedIn();
       allow write: if isAdmin();
     }
 

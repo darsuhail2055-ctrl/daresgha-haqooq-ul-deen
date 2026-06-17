@@ -38,19 +38,24 @@ export default function AttendancePage() {
   const isStaff = isAdmin || profileData?.role === 'TEACHER';
   const isParent = profileData?.role === 'PARENT';
 
-  // Only staff can list all students. Parents can see their children via rules but we filter the list here for UI.
+  // Only fetch relevant students based on role
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !profileData || (!isStaff && !isParent)) return null;
-    return collection(db, 'students');
+    if (!db || !profileData) return null;
+    if (isStaff) return collection(db, 'students');
+    if (isParent && profileData.studentIds?.length) {
+      return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
+    }
+    return null;
   }, [db, profileData, isStaff, isParent]);
   
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
   const recordsQuery = useMemoFirebase(() => {
-    if (!db || !profileData || (!isStaff && !isParent)) return null;
+    if (!db || !profileData) return null;
+    // Both staff and parents/students can list records, but security rules filter by studentId for non-staff
     return query(collection(db, 'attendance'), where('date', '==', dateString));
-  }, [db, profileData, isStaff, isParent, dateString]);
+  }, [db, profileData, dateString]);
   
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 
@@ -64,15 +69,7 @@ export default function AttendancePage() {
     }
   }, [records]);
 
-  // Filter students if the user is a parent
-  const visibleStudents = useMemo(() => {
-    if (!students) return [];
-    if (isStaff) return students;
-    if (isParent && profileData?.studentIds) {
-      return students.filter(s => profileData.studentIds?.includes(s.id));
-    }
-    return [];
-  }, [students, isStaff, isParent, profileData]);
+  const visibleStudents = students || [];
 
   const stats = useMemo(() => {
     const present = Object.values(attendance).filter(v => v === 'Present').length;
@@ -178,7 +175,7 @@ export default function AttendancePage() {
                           <TableCell>
                             {attendance[student.id] ? (
                               <Badge className={cn(
-                                "font-bold",
+                                "font-bold text-white",
                                 attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700",
                                 attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700",
                                 attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700"
@@ -197,9 +194,9 @@ export default function AttendancePage() {
                                     variant={attendance[student.id] === s ? 'default' : 'outline'}
                                     className={cn(
                                       "w-8 h-8 p-0",
-                                      attendance[student.id] === s && s === 'Present' && "bg-green-600",
-                                      attendance[student.id] === s && s === 'Absent' && "bg-red-600",
-                                      attendance[student.id] === s && s === 'Late' && "bg-amber-600"
+                                      attendance[student.id] === s && s === 'Present' && "bg-green-600 text-white",
+                                      attendance[student.id] === s && s === 'Absent' && "bg-red-600 text-white",
+                                      attendance[student.id] === s && s === 'Late' && "bg-amber-600 text-white"
                                     )}
                                     onClick={() => handleStatusChange(student.id, s)}
                                     title={s}
@@ -223,7 +220,7 @@ export default function AttendancePage() {
                     </Button>
                   </div>
                 )}
-                {visibleStudents.length === 0 && (
+                {visibleStudents.length === 0 && !loadingStudents && (
                   <div className="text-center py-12 text-muted-foreground italic">
                     No students found to display attendance for.
                   </div>

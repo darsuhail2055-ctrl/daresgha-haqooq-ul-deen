@@ -17,29 +17,6 @@ import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
 import { User, Notice, Student, Parent, AttendanceRecord } from '@/lib/types';
 import { format } from 'date-fns';
-import { ChartConfig } from '@/components/ui/chart';
-
-const studentGrowthConfig = {
-  students: {
-    label: "Students",
-    color: "hsl(var(--primary))",
-  },
-} satisfies ChartConfig;
-
-const attendanceConfig = {
-  Present: {
-    label: "Present",
-    color: "hsl(var(--chart-1))",
-  },
-  Absent: {
-    label: "Absent",
-    color: "hsl(var(--destructive))",
-  },
-  Late: {
-    label: "Late",
-    color: "hsl(var(--chart-2))",
-  },
-} satisfies ChartConfig;
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -64,36 +41,36 @@ export default function Dashboard() {
   const isParent = profileData?.role === 'PARENT';
   const isStudent = profileData?.role === 'STUDENT';
 
-  // --- Live Data Queries ---
+  // --- Live Data Queries with Role Guards ---
 
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !isStaff) return null;
+    if (!db || !profileData || !isStaff) return null;
     return collection(db, 'students');
-  }, [db, isStaff]);
+  }, [db, isStaff, profileData]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !profileData) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
-  }, [db, user]);
+  }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
-    if (!db || !isParent || !profileData?.studentIds?.length) return null;
+    if (!db || !profileData || !isParent || !profileData.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
-  }, [db, isParent, profileData?.studentIds]);
+  }, [db, isParent, profileData]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
   const studentSelfAttendanceQuery = useMemoFirebase(() => {
-    if (!db || !isStudent || !user) return null;
+    if (!db || !profileData || !isStudent || !user) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', user.uid), orderBy('date', 'desc'), limit(10));
-  }, [db, isStudent, user]);
+  }, [db, isStudent, user, profileData]);
   const { data: studentSelfAttendance } = useCollection<AttendanceRecord>(studentSelfAttendanceQuery);
 
   const childAttendanceQuery = useMemoFirebase(() => {
-    if (!db || !isParent || !activeChildId) return null;
+    if (!db || !profileData || !isParent || !activeChildId) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', activeChildId), orderBy('date', 'desc'), limit(10));
-  }, [db, isParent, activeChildId]);
+  }, [db, isParent, activeChildId, profileData]);
   const { data: childAttendance } = useCollection<AttendanceRecord>(childAttendanceQuery);
 
   useEffect(() => {
@@ -111,7 +88,7 @@ export default function Dashboard() {
     };
   }, [mounted, students, notices]);
 
-  const attendanceToDisplay = isStudent ? studentSelfAttendance : childAttendance;
+  const attendanceToDisplay = isStudent ? (studentSelfAttendance || []) : (childAttendance || []);
 
   if (!mounted || userLoading || profileLoading) {
     return (
@@ -163,7 +140,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {(attendanceToDisplay || []).map((record, i) => (
+                  {attendanceToDisplay.map((record, i) => (
                     <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border">
                       <div className="flex items-center gap-4">
                         <Calendar size={16} className="text-muted-foreground" />
@@ -174,15 +151,16 @@ export default function Dashboard() {
                           <p className="text-[10px] text-muted-foreground">{record.time}</p>
                         </div>
                       </div>
-                      <Badge className={
+                      <Badge className={cn(
+                        "text-white font-bold",
                         record.status === 'Present' ? 'bg-green-600' : 
                         record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600'
-                      }>
+                      )}>
                         {record.status}
                       </Badge>
                     </div>
                   ))}
-                  {((!attendanceToDisplay || attendanceToDisplay.length === 0)) && (
+                  {attendanceToDisplay.length === 0 && (
                     <div className="py-8 text-center text-muted-foreground italic">No attendance records found.</div>
                   )}
                 </div>

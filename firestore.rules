@@ -10,47 +10,55 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    function isAdmin() {
+      return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
+    }
+
     function isPrimaryAdmin() {
       return isSignedIn() && getUserData().role == 'PRIMARY_ADMIN';
     }
 
-    function isSubAdmin() {
-      return isSignedIn() && getUserData().role == 'SUB_ADMIN';
+    function isTeacher() {
+      return isSignedIn() && getUserData().role == 'TEACHER';
     }
 
-    function isAnyAdmin() {
-      return isPrimaryAdmin() || isSubAdmin();
+    function isParentOf(studentId) {
+      let parentData = getUserData();
+      return parentData.role == 'PARENT' && studentId in parentData.studentIds;
+    }
+
+    function isStudent(studentId) {
+      return getUserData().role == 'STUDENT' && request.auth.uid == studentId;
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      // Only Primary Admin can change roles. Users can update their own non-role data.
       allow write: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == getUserData().role);
     }
 
     match /students/{studentId} {
-      allow read: if isSignedIn();
-      allow write: if isAnyAdmin();
+      allow read: if isAdmin() || isTeacher() || isParentOf(studentId) || isStudent(studentId);
+      allow write: if isAdmin();
     }
 
     match /parents/{parentId} {
-      allow read: if isSignedIn();
-      allow write: if isAnyAdmin();
+      allow read: if isAdmin() || isTeacher() || request.auth.uid == parentId;
+      allow write: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isSignedIn();
-      allow write: if isAnyAdmin();
+      allow read: if isAdmin() || isTeacher() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
+      allow write: if isAdmin();
     }
 
     match /notices/{noticeId} {
       allow read: if isSignedIn();
-      allow write: if isAnyAdmin();
+      allow write: if isAdmin();
     }
 
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, write: if isAnyAdmin();
+      allow read, write: if isAdmin();
     }
   }
 }

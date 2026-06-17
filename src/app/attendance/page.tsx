@@ -1,14 +1,14 @@
 
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Loader2, AlertCircle } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Loader2, AlertCircle, PieChart } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -59,6 +59,14 @@ export default function AttendancePage() {
     }
   }, [records]);
 
+  const stats = useMemo(() => {
+    const present = Object.values(attendance).filter(v => v === 'Present').length;
+    const absent = Object.values(attendance).filter(v => v === 'Absent').length;
+    const late = Object.values(attendance).filter(v => v === 'Late').length;
+    const total = students?.length || 0;
+    return { present, absent, late, pending: total - (present + absent + late) };
+  }, [attendance, students]);
+
   const handleStatusChange = (studentId: string, status: string) => {
     setAttendance(prev => ({ ...prev, [studentId]: status }));
   };
@@ -67,10 +75,11 @@ export default function AttendancePage() {
     if (!db) return;
     setSaving(true);
     
+    const time = format(new Date(), "HH:mm");
     const promises = Object.entries(attendance).map(([studentId, status]) => {
       const id = `${dateString}_${studentId}`;
       const docRef = doc(db, 'attendance', id);
-      const data = { studentId, date: dateString, status };
+      const data = { studentId, date: dateString, time, status };
       
       return setDoc(docRef, data, { merge: true })
         .catch(async (err) => {
@@ -86,7 +95,7 @@ export default function AttendancePage() {
 
     Promise.all(promises)
       .then(() => {
-        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been saved.` });
+        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been saved at ${time}.` });
       })
       .catch(() => {})
       .finally(() => setSaving(false));
@@ -102,13 +111,13 @@ export default function AttendancePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Managed by Administrators and Staff</p>
+            <p className="text-muted-foreground">Detailed daily records for all grade levels.</p>
           </div>
           
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="w-[240px] justify-start text-left font-normal">
-                <CalendarIcon className="mr-2 h-4 w-4" />
+              <Button variant="outline" className="w-[240px] justify-start text-left font-normal border-primary/20 hover:bg-primary/5">
+                <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
                 {date ? format(date, "PPP") : <span>Pick a date</span>}
               </Button>
             </PopoverTrigger>
@@ -118,10 +127,20 @@ export default function AttendancePage() {
           </Popover>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatMiniCard label="Present" value={stats.present} color="text-green-600" />
+          <StatMiniCard label="Absent" value={stats.absent} color="text-red-600" />
+          <StatMiniCard label="Late" value={stats.late} color="text-amber-600" />
+          <StatMiniCard label="Pending" value={stats.pending} color="text-muted-foreground" />
+        </div>
+
         {isAdmin ? (
           <Card className="border-none shadow-sm">
             <CardHeader>
-              <CardTitle>Mark Attendance</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <PieChart size={20} className="text-primary" />
+                Mark Attendance
+              </CardTitle>
               <CardDescription>Records for {format(date, "MMMM d, yyyy")}</CardDescription>
             </CardHeader>
             <CardContent>
@@ -129,54 +148,63 @@ export default function AttendancePage() {
                 <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
               ) : (
                 <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Student</TableHead>
-                        <TableHead>Roll No.</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(students || []).map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell className="font-medium">{student.name}</TableCell>
-                          <TableCell>{student.rollNumber}</TableCell>
-                          <TableCell>
-                            {attendance[student.id] ? (
-                              <Badge className={cn(
-                                attendance[student.id] === 'Present' && "bg-green-600",
-                                attendance[student.id] === 'Absent' && "bg-red-600",
-                                attendance[student.id] === 'Late' && "bg-amber-600"
-                              )}>
-                                {attendance[student.id]}
-                              </Badge>
-                            ) : <span className="text-muted-foreground text-xs italic">Pending</span>}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              {['Present', 'Absent', 'Late'].map((s) => (
-                                <Button 
-                                  key={s}
-                                  size="sm" 
-                                  variant={attendance[student.id] === s ? 'default' : 'outline'}
-                                  className={cn(attendance[student.id] === s && s === 'Present' && "bg-green-600")}
-                                  onClick={() => handleStatusChange(student.id, s)}
-                                >
-                                  {s[0]}
-                                </Button>
-                              ))}
-                            </div>
-                          </TableCell>
+                  <div className="rounded-md border border-border">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead>Student Name</TableHead>
+                          <TableHead>Roll No.</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {(students || []).map((student) => (
+                          <TableRow key={student.id} className="hover:bg-muted/20">
+                            <TableCell className="font-semibold">{student.name}</TableCell>
+                            <TableCell>{student.rollNumber}</TableCell>
+                            <TableCell>
+                              {attendance[student.id] ? (
+                                <Badge className={cn(
+                                  "font-bold",
+                                  attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700",
+                                  attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700",
+                                  attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700"
+                                )}>
+                                  {attendance[student.id]}
+                                </Badge>
+                              ) : <span className="text-muted-foreground text-xs italic">Not Marked</span>}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1">
+                                {['Present', 'Absent', 'Late'].map((s) => (
+                                  <Button 
+                                    key={s}
+                                    size="sm" 
+                                    variant={attendance[student.id] === s ? 'default' : 'outline'}
+                                    className={cn(
+                                      "w-8 h-8 p-0",
+                                      attendance[student.id] === s && s === 'Present' && "bg-green-600",
+                                      attendance[student.id] === s && s === 'Absent' && "bg-red-600",
+                                      attendance[student.id] === s && s === 'Late' && "bg-amber-600"
+                                    )}
+                                    onClick={() => handleStatusChange(student.id, s)}
+                                    title={s}
+                                  >
+                                    {s[0]}
+                                  </Button>
+                                ))}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                   <div className="mt-6 flex justify-end">
-                    <Button onClick={handleSaveAttendance} disabled={saving}>
+                    <Button onClick={handleSaveAttendance} disabled={saving} className="bg-primary hover:bg-primary/90 font-bold px-8">
                       {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-                      Save Records
+                      Save All Records
                     </Button>
                   </div>
                 </>
@@ -184,13 +212,26 @@ export default function AttendancePage() {
             </CardContent>
           </Card>
         ) : (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Administrative Feature</AlertTitle>
-            <AlertDescription>Only Primary or Sub Admins can modify attendance records.</AlertDescription>
+            <AlertTitle>Administrative Restricted</AlertTitle>
+            <AlertDescription>
+              {profileData?.role === 'PARENT' ? "Parents can view history but not modify records." : "Only Primary or Sub Admins can modify attendance."}
+            </AlertDescription>
           </Alert>
         )}
       </div>
     </DashboardLayout>
+  );
+}
+
+function StatMiniCard({ label, value, color }: { label: string, value: number, color: string }) {
+  return (
+    <Card className="border-none shadow-sm bg-card hover:shadow-md transition-all">
+      <CardContent className="p-4 flex items-center justify-between">
+        <span className="text-sm font-medium text-muted-foreground">{label}</span>
+        <span className={cn("text-2xl font-bold", color)}>{value}</span>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,5 +1,5 @@
 
-export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'STUDENT';
+export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
 
 export interface User {
   id: string;
@@ -7,6 +7,8 @@ export interface User {
   email: string;
   role: Role;
   avatar?: string;
+  phone?: string;
+  subject?: string; // For Teachers
 }
 
 export interface Student {
@@ -14,10 +16,12 @@ export interface Student {
   name: string;
   email: string;
   rollNumber: string;
+  admissionNumber: string;
   className: string;
   section: string;
   parentId?: string;
   grades?: GradeRecord[];
+  avatar?: string;
 }
 
 export interface Parent {
@@ -26,12 +30,14 @@ export interface Parent {
   email: string;
   phone?: string;
   studentIds: string[];
+  avatar?: string;
 }
 
 export interface AttendanceRecord {
   id?: string;
   studentId: string;
   date: string;
+  time: string;
   status: 'Present' | 'Absent' | 'Late';
 }
 
@@ -55,12 +61,6 @@ export interface GradeRecord {
   subject: string;
   grade: number;
   comments?: string;
-}
-
-export interface LogRecord {
-  date: string;
-  entryTime?: string;
-  exitTime?: string;
 }
 
 export interface SupportMessage {

@@ -14,8 +14,6 @@ import { User, Role } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
-
 export default function AdminsPage() {
   const { user: authUser, loading: authLoading } = useUser();
   const db = useFirestore();
@@ -37,14 +35,14 @@ export default function AdminsPage() {
   }, [db, isPrimaryAdmin]);
   const { data: users, loading: usersLoading } = useCollection<User>(usersQuery);
 
-  const handleUpdateRole = (userId: string, role: Role) => {
+  const handleUpdateRole = (userId: string, targetRole: Role) => {
     if (!db) return;
     setUpdatingId(userId);
     const userRef = doc(db, 'users', userId);
     
-    updateDoc(userRef, { role })
+    updateDoc(userRef, { role: targetRole })
       .then(() => {
-        toast({ title: "Role Updated", description: `User role changed to ${role}.` });
+        toast({ title: "Role Updated", description: `User role changed to ${targetRole.replace('_', ' ')}.` });
       })
       .catch((err) => {
         toast({ variant: "destructive", title: "Update Failed", description: err.message });
@@ -52,9 +50,9 @@ export default function AdminsPage() {
       .finally(() => setUpdatingId(null));
   };
 
-  const handleDeleteUser = (userId: string, email: string) => {
-    if (email === PRIMARY_ADMIN_EMAIL) {
-      toast({ variant: "destructive", title: "Access Denied", description: "Primary Admin cannot be deleted." });
+  const handleDeleteUser = (userId: string, targetRole: Role) => {
+    if (targetRole === 'PRIMARY_ADMIN') {
+      toast({ variant: "destructive", title: "Access Denied", description: "Primary Admins cannot be deleted." });
       return;
     }
     if (!db || !confirm("Are you sure? This will remove the user profile from the database.")) return;
@@ -72,7 +70,7 @@ export default function AdminsPage() {
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>Primary Admin Only</AlertTitle>
           <AlertDescription>
-            You do not have permission to manage system administrators.
+            You do not have permission to manage system administrators or users.
           </AlertDescription>
         </Alert>
       </DashboardLayout>
@@ -88,8 +86,8 @@ export default function AdminsPage() {
     <DashboardLayout user={profile as User}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Admin Console</h1>
-          <p className="text-muted-foreground">Manage user roles and sub-administrators.</p>
+          <h1 className="text-3xl font-bold text-primary">System User Management</h1>
+          <p className="text-muted-foreground">Manage roles, promote administrators, and oversee all system users.</p>
         </div>
 
         <Card className="border-none shadow-sm">
@@ -98,7 +96,7 @@ export default function AdminsPage() {
               <div className="relative max-w-sm w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                 <Input 
-                  placeholder="Search users..." 
+                  placeholder="Search users by name or email..." 
                   className="pl-10" 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -129,7 +127,7 @@ export default function AdminsPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {u.email !== PRIMARY_ADMIN_EMAIL && (
+                      {u.role !== 'PRIMARY_ADMIN' && (
                         <>
                           <Button 
                             size="sm" 
@@ -140,13 +138,13 @@ export default function AdminsPage() {
                             {updatingId === u.id ? <Loader2 className="animate-spin mr-1" size={12} /> : null}
                             {u.role === 'SUB_ADMIN' ? "Demote to Teacher" : "Promote to Sub Admin"}
                           </Button>
-                          <Button size="sm" variant="destructive" onClick={() => handleDeleteUser(u.id, u.email)}>
+                          <Button size="sm" variant="destructive" onClick={() => handleDeleteUser(u.id, u.role)}>
                             <UserMinus size={14} />
                           </Button>
                         </>
                       )}
-                      {u.email === PRIMARY_ADMIN_EMAIL && (
-                        <Badge className="bg-green-600">System Root</Badge>
+                      {u.role === 'PRIMARY_ADMIN' && (
+                        <Badge className="bg-green-600">Primary Administrator</Badge>
                       )}
                     </div>
                   </div>

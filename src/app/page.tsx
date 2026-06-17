@@ -65,12 +65,13 @@ export default function LoginPage() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const firebaseUser = userCredential.user;
         
-        const finalRole = email === PRIMARY_ADMIN_EMAIL ? 'PRIMARY_ADMIN' : role;
+        // Automatic Role Detection for Primary Admin
+        const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
         
         const userProfile = {
           id: firebaseUser.uid,
           name,
-          email,
+          email: email.toLowerCase(),
           role: finalRole,
           phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? phone : null,
           address: finalRole === 'PARENT' ? address : null,
@@ -89,23 +90,23 @@ export default function LoginPage() {
           await setDoc(doc(db, 'students', firebaseUser.uid), {
             id: firebaseUser.uid,
             name,
-            email,
+            email: email.toLowerCase(),
             className,
             rollNumber,
-            section: 'A', // Default
+            section: 'A',
           });
         } else if (finalRole === 'PARENT') {
           await setDoc(doc(db, 'parents', firebaseUser.uid), {
             id: firebaseUser.uid,
             name,
-            email,
+            email: email.toLowerCase(),
             phone,
             address,
             studentIds: [],
           });
         }
 
-        toast({ title: "Account Created", description: "Your profile has been successfully set up." });
+        toast({ title: "Account Created", description: `Your profile as ${finalRole.replace('_', ' ')} has been set up.` });
       }
       router.push('/dashboard');
     } catch (error: any) {
@@ -162,7 +163,7 @@ export default function LoginPage() {
               <div className="space-y-6 pt-4 border-t">
                 <div className="space-y-2">
                   <Label>Register As</Label>
-                  <RadioGroup value={role} onValueChange={(v) => setRole(v as Role)} className="flex gap-4">
+                  <RadioGroup value={role} onValueChange={(v) => setRole(v as Role)} className="flex flex-wrap gap-4">
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="STUDENT" id="r-student" />
                       <Label htmlFor="r-student">Student</Label>

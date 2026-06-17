@@ -5,7 +5,7 @@ export const currentUser: User = {
   id: 'primary-admin-uid',
   name: 'Suhail Admin',
   email: 'darsuhail2055@gmail.com',
-  role: 'ADMIN',
+  role: 'PRIMARY_ADMIN',
   avatar: 'https://picsum.photos/seed/admin/150/150'
 };
 

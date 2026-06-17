@@ -1,3 +1,4 @@
+
 "use client"
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -37,6 +38,8 @@ export default function NoticesPage() {
   }, [db, user]);
   const { data: profileData } = useDoc<any>(profileDocRef);
 
+  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'));
@@ -48,8 +51,6 @@ export default function NoticesPage() {
     n.title?.toLowerCase().includes(searchTerm.toLowerCase()) || 
     n.content?.toLowerCase().includes(searchTerm.toLowerCase())
   );
-
-  const isAdmin = profileData?.role === 'ADMIN';
 
   const handleSaveNotice = () => {
     if (!db || !isAdmin) return;

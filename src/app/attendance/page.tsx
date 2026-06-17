@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Download, Loader2 } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Download, Loader2, AlertCircle } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -17,6 +17,7 @@ import { Student, AttendanceRecord, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function AttendancePage() {
   const { user, loading: userLoading } = useUser();
@@ -25,6 +26,13 @@ export default function AttendancePage() {
   const [date, setDate] = useState<Date>(new Date());
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  // Fetch full user profile to check role
+  const profileDocRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+  const { data: profileData } = useDoc<any>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -56,10 +64,7 @@ export default function AttendancePage() {
   };
 
   const handleSaveAttendance = () => {
-    if (!db) {
-      toast({ variant: "destructive", title: "Configuration Error", description: "Database connection unavailable." });
-      return;
-    }
+    if (!db) return;
     setSaving(true);
     
     const promises = Object.entries(attendance).map(([studentId, status]) => {
@@ -85,14 +90,10 @@ export default function AttendancePage() {
 
     Promise.all(promises)
       .then(() => {
-        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been persisted.` });
+        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been saved.` });
       })
-      .catch((error) => {
-        // Errors are also handled by emitter
-      })
-      .finally(() => {
-        setSaving(false);
-      });
+      .catch(() => {})
+      .finally(() => setSaving(false));
   };
 
   if (userLoading) {
@@ -103,17 +104,15 @@ export default function AttendancePage() {
     );
   }
 
-  if (!user) return null;
-  const userData = user as unknown as User;
-  const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
+  const isAdmin = profileData?.role === 'ADMIN';
 
   return (
-    <DashboardLayout user={userData}>
+    <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Persistent daily logs and management</p>
+            <p className="text-muted-foreground">Admin-controlled daily attendance logs</p>
           </div>
           
           <div className="flex items-center gap-2">
@@ -128,11 +127,10 @@ export default function AttendancePage() {
                 <Calendar mode="single" selected={date} onSelect={(d) => d && setDate(d)} initialFocus />
               </PopoverContent>
             </Popover>
-            <Button variant="outline" size="icon"><Download size={18} /></Button>
           </div>
         </div>
 
-        {isAdminOrTeacher ? (
+        {isAdmin ? (
           <Card className="border-none shadow-sm">
             <CardHeader>
               <CardTitle>Mark Attendance</CardTitle>
@@ -148,8 +146,8 @@ export default function AttendancePage() {
                       <TableRow>
                         <TableHead>Student</TableHead>
                         <TableHead>Roll No.</TableHead>
-                        <TableHead className="text-center">Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Mark Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -157,10 +155,14 @@ export default function AttendancePage() {
                         <TableRow key={student.id}>
                           <TableCell className="font-medium">{student.name}</TableCell>
                           <TableCell>{student.rollNumber}</TableCell>
-                          <TableCell className="text-center">
+                          <TableCell>
                             {attendance[student.id] ? (
                               <Badge 
-                                variant={attendance[student.id] === 'Present' ? 'default' : attendance[student.id] === 'Absent' ? 'destructive' : 'secondary'}
+                                className={cn(
+                                  attendance[student.id] === 'Present' && "bg-green-600",
+                                  attendance[student.id] === 'Absent' && "bg-red-600",
+                                  attendance[student.id] === 'Late' && "bg-amber-600"
+                                )}
                               >
                                 {attendance[student.id]}
                               </Badge>
@@ -169,15 +171,30 @@ export default function AttendancePage() {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleStatusChange(student.id, 'Present')}>
-                                <Check size={16} />
+                            <div className="flex justify-end gap-2">
+                              <Button 
+                                size="sm" 
+                                variant={attendance[student.id] === 'Present' ? 'default' : 'outline'}
+                                className={cn(attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700")}
+                                onClick={() => handleStatusChange(student.id, 'Present')}
+                              >
+                                Present
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600 hover:text-red-700" onClick={() => handleStatusChange(student.id, 'Absent')}>
-                                <X size={16} />
+                              <Button 
+                                size="sm" 
+                                variant={attendance[student.id] === 'Absent' ? 'default' : 'outline'}
+                                className={cn(attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700")}
+                                onClick={() => handleStatusChange(student.id, 'Absent')}
+                              >
+                                Absent
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600 hover:text-amber-700" onClick={() => handleStatusChange(student.id, 'Late')}>
-                                <Clock size={16} />
+                              <Button 
+                                size="sm" 
+                                variant={attendance[student.id] === 'Late' ? 'default' : 'outline'}
+                                className={cn(attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700")}
+                                onClick={() => handleStatusChange(student.id, 'Late')}
+                              >
+                                Late
                               </Button>
                             </div>
                           </TableCell>
@@ -188,26 +205,25 @@ export default function AttendancePage() {
                   <div className="mt-6 flex justify-end">
                     <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving}>
                       {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-                      {saving ? "Saving..." : "Save Attendance"}
+                      {saving ? "Saving..." : "Save Daily Records"}
                     </Button>
                   </div>
                 </>
               ) : (
                 <div className="text-center py-12 text-muted-foreground italic">
-                  No students found in the registry. Add students to track attendance.
+                  No students found. Only admins can register students.
                 </div>
               )}
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-none shadow-sm">
-            <CardHeader>
-              <CardTitle>My Attendance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground text-sm">Attendance view for individual students/parents is tied to their profile.</p>
-            </CardContent>
-          </Card>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Access Restricted</AlertTitle>
+            <AlertDescription>
+              Only Administrators can mark or edit attendance. Please contact your system admin if you believe this is an error.
+            </AlertDescription>
+          </Alert>
         )}
       </div>
     </DashboardLayout>

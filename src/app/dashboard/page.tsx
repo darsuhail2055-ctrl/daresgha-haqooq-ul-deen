@@ -6,7 +6,7 @@ import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart } from 'lucide-react';
+import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy, doc } from 'firebase/firestore';
@@ -29,7 +29,6 @@ export default function Dashboard() {
   const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
-    // Sync: Wait for user auth to resolve to prevent early permission errors
     if (!db || !user) return null;
     return collection(db, 'students');
   }, [db, user]);
@@ -56,21 +55,32 @@ export default function Dashboard() {
     );
   }
 
-  // Fallback profile if Firestore doc isn't ready yet
   const userData = profileData || (user ? { 
     id: user.uid,
     name: user.displayName || user.email?.split('@')[0] || 'User', 
-    role: 'ADMIN' 
+    role: 'STUDENT' 
   } : null);
 
   if (!userData) return null;
 
+  const isAdmin = userData.role === 'ADMIN';
+
   return (
     <DashboardLayout user={userData as User}>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name}!</h1>
-          <p className="text-muted-foreground mt-1">Real-time school management dashboard.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-primary">Welcome, {userData?.name}!</h1>
+            <p className="text-muted-foreground mt-1">
+              {isAdmin ? "Administrator Console" : "School Community Portal"}
+            </p>
+          </div>
+          {isAdmin && (
+            <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3">
+              <ShieldCheck size={14} />
+              Admin Access Active
+            </Badge>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -116,32 +126,34 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Administrative Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
-                  <Link href="/students">
-                    <Users size={20} />
-                    <span>Student Registry</span>
-                  </Link>
-                </Button>
-                <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
-                  <Link href="/parents">
-                    <Heart size={20} />
-                    <span>Parent Management</span>
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+            {isAdmin && (
+              <Card className="border-none shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-lg">Administrative Actions</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                    <Link href="/students">
+                      <Users size={20} />
+                      <span>Student Registry</span>
+                    </Link>
+                  </Button>
+                  <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
+                    <Link href="/attendance">
+                      <ShieldCheck size={20} />
+                      <span>Mark Attendance</span>
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           <div className="space-y-8">
             <Card className="border-none shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">School Timetable</CardTitle>
-                <CardDescription>Today's Schedule</CardDescription>
+                <CardTitle className="text-lg">Today's Schedule</CardTitle>
+                <CardDescription>Academic Timetable</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-3">

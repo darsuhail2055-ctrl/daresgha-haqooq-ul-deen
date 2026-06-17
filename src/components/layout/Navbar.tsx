@@ -18,8 +18,8 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard size={18} />, roles: ['ALL'] },
-  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['ADMIN', 'TEACHER'] },
-  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['ADMIN', 'TEACHER'] },
+  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['ADMIN'] },
+  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['ADMIN'] },
   { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
   { label: 'Homework', href: '/homework', icon: <BookOpen size={18} />, roles: ['TEACHER', 'STUDENT', 'PARENT'] },
   { label: 'Notices', href: '/notices', icon: <Megaphone size={18} />, roles: ['ALL'] },

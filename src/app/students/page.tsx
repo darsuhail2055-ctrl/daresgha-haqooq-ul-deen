@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2 } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2, ShieldAlert } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -35,7 +35,12 @@ export default function StudentsPage() {
     section: '',
   });
 
-  // SYNCHRONIZATION: Only initiate query when auth is resolved and db is available
+  const profileDocRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+  const { data: profileData } = useDoc<any>(profileDocRef);
+
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return collection(db, 'students');
@@ -48,7 +53,10 @@ export default function StudentsPage() {
     s.rollNumber?.includes(searchTerm)
   );
 
+  const isAdmin = profileData?.role === 'ADMIN';
+
   const handleOpenDialog = (student?: Student) => {
+    if (!isAdmin) return;
     if (student) {
       setEditingStudent(student);
       setFormData(student);
@@ -66,10 +74,7 @@ export default function StudentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) {
-      toast({ variant: "destructive", title: "Connection Error", description: "Database is not connected." });
-      return;
-    }
+    if (!db || !isAdmin) return;
     if (!formData.name || !formData.rollNumber) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Roll Number are required." });
       return;
@@ -101,7 +106,7 @@ export default function StudentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db) return;
+    if (!db || !isAdmin) return;
     if (!confirm("Are you sure you want to delete this student record?")) return;
     const docRef = doc(db, 'students', id);
     deleteDoc(docRef)
@@ -125,20 +130,22 @@ export default function StudentsPage() {
     );
   }
 
-  if (!user) return null;
+  const displayUser = profileData as User || { role: 'STUDENT' };
 
   return (
-    <DashboardLayout user={user as unknown as User}>
+    <DashboardLayout user={displayUser}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Student Registry</h1>
-            <p className="text-muted-foreground">Manage persistent student profiles and academic records.</p>
+            <p className="text-muted-foreground">Comprehensive record of all school students.</p>
           </div>
-          <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
-            <Plus size={18} />
-            Add New Student
-          </Button>
+          {isAdmin && (
+            <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
+              <Plus size={18} />
+              Add New Student
+            </Button>
+          )}
         </div>
 
         <Card className="border-none shadow-sm">
@@ -176,23 +183,25 @@ export default function StudentsPage() {
                             <p className="text-xs font-medium text-accent mt-1">{student.className} - {student.section}</p>
                           </div>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreVertical size={16} />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {isAdmin && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <MoreVertical size={16} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit</DropdownMenuItem>
+                              <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
                       
                       <div className="mt-6 pt-6 border-t border-border flex items-center justify-between">
                         <p className="text-xs font-medium text-muted-foreground truncate max-w-[150px]">{student.email || 'No email'}</p>
                         <Button variant="secondary" size="sm" className="h-8 text-xs" asChild>
-                           <Link href="/academics">Stats</Link>
+                           <Link href="/academics">View Stats</Link>
                         </Button>
                       </div>
                     </CardContent>
@@ -208,44 +217,46 @@ export default function StudentsPage() {
         </Card>
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{editingStudent ? 'Edit Student Profile' : 'Register New Student'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Full Name</Label>
-              <Input id="name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
+      {isAdmin && (
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>{editingStudent ? 'Edit Student Profile' : 'Register New Student'}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="roll">Roll Number</Label>
-                <Input id="roll" value={formData.rollNumber} onChange={(e) => setFormData({...formData, rollNumber: e.target.value})} />
+                <Label htmlFor="name">Full Name</Label>
+                <Input id="name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="class">Class</Label>
-                <Input id="class" value={formData.className} onChange={(e) => setFormData({...formData, className: e.target.value})} />
+                <Label htmlFor="email">Email Address</Label>
+                <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="roll">Roll Number</Label>
+                  <Input id="roll" value={formData.rollNumber} onChange={(e) => setFormData({...formData, rollNumber: e.target.value})} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="class">Class</Label>
+                  <Input id="class" value={formData.className} onChange={(e) => setFormData({...formData, className: e.target.value})} />
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="section">Section</Label>
+                <Input id="section" value={formData.section} onChange={(e) => setFormData({...formData, section: e.target.value})} />
               </div>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="section">Section</Label>
-              <Input id="section" value={formData.section} onChange={(e) => setFormData({...formData, section: e.target.value})} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? <Loader2 className="animate-spin" size={16} /> : null}
-              {editingStudent ? 'Save Changes' : 'Register Student'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="animate-spin" size={16} /> : null}
+                {editingStudent ? 'Save Changes' : 'Register Student'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </DashboardLayout>
   );
 }

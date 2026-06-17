@@ -1,8 +1,7 @@
-
 "use client"
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,8 +31,13 @@ export default function NoticesPage() {
     audience: 'ALL'
   });
 
+  const profileDocRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+  const { data: profileData } = useDoc<any>(profileDocRef);
+
   const noticesQuery = useMemoFirebase(() => {
-    // Only query if both db and user are ready to prevent permission errors
     if (!db || !user) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'));
   }, [db, user]);
@@ -45,8 +49,10 @@ export default function NoticesPage() {
     n.content?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const isAdmin = profileData?.role === 'ADMIN';
+
   const handleSaveNotice = () => {
-    if (!db) return;
+    if (!db || !isAdmin) return;
     if (!formData.title || !formData.content) {
       toast({ variant: "destructive", title: "Validation Error", description: "Title and content are required." });
       return;
@@ -63,7 +69,7 @@ export default function NoticesPage() {
 
     setDoc(docRef, data)
       .then(() => {
-        toast({ title: "Notice Posted", description: "The announcement is now visible on the board." });
+        toast({ title: "Notice Posted", description: "The announcement is now visible to all users." });
         setIsDialogOpen(false);
         setFormData({ title: '', content: '', audience: 'ALL' });
       })
@@ -79,18 +85,17 @@ export default function NoticesPage() {
   };
 
   if (!user) return null;
-  const userData = user as unknown as UserType;
-  const isAdminOrTeacher = userData.role === 'ADMIN' || userData.role === 'TEACHER';
+  const displayUser = profileData as UserType || { role: 'STUDENT' };
 
   return (
-    <DashboardLayout user={userData}>
+    <DashboardLayout user={displayUser}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Notice Board</h1>
-            <p className="text-muted-foreground">Persistent school announcements and updates.</p>
+            <p className="text-muted-foreground">School-wide announcements and updates.</p>
           </div>
-          {isAdminOrTeacher && (
+          {isAdmin && (
             <Button className="gap-2 font-semibold" onClick={() => setIsDialogOpen(true)}>
               <Plus size={18} />
               Post New Notice
@@ -127,7 +132,7 @@ export default function NoticesPage() {
                     </CardTitle>
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><Calendar size={12} /> {notice.date}</span>
-                      <span className="flex items-center gap-1"><User size={12} /> System</span>
+                      <span className="flex items-center gap-1"><User size={12} /> Admin</span>
                     </div>
                   </div>
                   <Badge variant="secondary" className="capitalize">
@@ -149,44 +154,46 @@ export default function NoticesPage() {
         </div>
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Post New Notice</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="title">Notice Title</Label>
-              <Input id="title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} placeholder="e.g. Summer Vacation Schedule" />
+      {isAdmin && (
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle>Post New Notice</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="title">Notice Title</Label>
+                <Input id="title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} placeholder="e.g. Annual Sports Day" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="content">Announcement Content</Label>
+                <Textarea id="content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="Describe the announcement..." className="min-h-[150px]" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="audience">Target Audience</Label>
+                <select 
+                  id="audience" 
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                  value={formData.audience as string}
+                  onChange={(e) => setFormData({...formData, audience: e.target.value as any})}
+                >
+                  <option value="ALL">Everyone</option>
+                  <option value="STUDENT">Students Only</option>
+                  <option value="PARENT">Parents Only</option>
+                  <option value="TEACHER">Teachers Only</option>
+                </select>
+              </div>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="content">Announcement Content</Label>
-              <Textarea id="content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="Describe the announcement in detail..." className="min-h-[150px]" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="audience">Target Audience</Label>
-              <select 
-                id="audience" 
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
-                value={formData.audience as string}
-                onChange={(e) => setFormData({...formData, audience: e.target.value as any})}
-              >
-                <option value="ALL">Everyone</option>
-                <option value="STUDENT">Students Only</option>
-                <option value="PARENT">Parents Only</option>
-                <option value="TEACHER">Teachers Only</option>
-              </select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSaveNotice} disabled={saving}>
-              {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-              Post Announcement
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+              <Button onClick={handleSaveNotice} disabled={saving}>
+                {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
+                Post Announcement
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </DashboardLayout>
   );
 }

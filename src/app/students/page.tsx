@@ -19,7 +19,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 
 export default function StudentsPage() {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,8 +35,12 @@ export default function StudentsPage() {
     section: '',
   });
 
-  const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
-  const { data: students, loading } = useCollection<Student>(studentsQuery);
+  const studentsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'students');
+  }, [db, user]);
+
+  const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
 
   const filteredStudents = (students || []).filter(s => 
     s.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -112,6 +116,14 @@ export default function StudentsPage() {
       });
   };
 
+  if (userLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
+  }
+
   if (!user) return null;
 
   return (
@@ -141,7 +153,7 @@ export default function StudentsPage() {
             </div>
           </div>
           <CardContent className="p-6">
-            {loading ? (
+            {studentsLoading ? (
               <div className="flex justify-center p-8 text-muted-foreground flex-col items-center gap-2">
                 <Loader2 className="animate-spin" />
                 <span>Loading Registry...</span>

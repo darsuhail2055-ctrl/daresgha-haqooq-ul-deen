@@ -19,18 +19,26 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AttendancePage() {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [date, setDate] = useState<Date>(new Date());
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
+  const studentsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'students');
+  }, [db, user]);
+  
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
-  const recordsQuery = useMemoFirebase(() => db ? query(collection(db, 'attendance'), where('date', '==', dateString)) : null, [db, dateString]);
+  const recordsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(collection(db, 'attendance'), where('date', '==', dateString));
+  }, [db, user, dateString]);
+  
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 
   useEffect(() => {
@@ -80,12 +88,20 @@ export default function AttendancePage() {
         toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been persisted.` });
       })
       .catch((error) => {
-        // Errors are also handled by emitter, but we catch to stop saving state
+        // Errors are also handled by emitter
       })
       .finally(() => {
         setSaving(false);
       });
   };
+
+  if (userLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
+  }
 
   if (!user) return null;
   const userData = user as unknown as User;

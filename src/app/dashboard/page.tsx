@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -29,9 +28,20 @@ export default function Dashboard() {
 
   const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
 
-  const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
-  const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
-  const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
+  const studentsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'students');
+  }, [db, user]);
+
+  const parentsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return collection(db, 'parents');
+  }, [db, user]);
+
+  const noticesQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3));
+  }, [db, user]);
   
   const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
   const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);

@@ -14,37 +14,39 @@ service cloud.firestore {
     // Support messages can be created by anyone (login help)
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, update, delete: if hasRole(['ADMIN']);
+      allow get, list, update, delete: if hasRole(['ADMIN']);
     }
 
     // User profiles: Users can read/write their own, admins can read all
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow get: if request.auth != null;
+      allow list: if hasRole(['ADMIN']);
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if hasRole(['ADMIN']);
     }
 
     // Students registry: Read by all authenticated users, write by staff
     match /students/{studentId} {
-      allow read: if request.auth != null;
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
     // Parents management: Read by all authenticated users, write by staff
     match /parents/{parentId} {
-      allow read: if request.auth != null;
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
     // Attendance records: Read by all authenticated users, write by staff
     match /attendance/{recordId} {
-      allow read: if request.auth != null;
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
     // Notice board: Read by all authenticated users, write by staff
     match /notices/{noticeId} {
-      allow read: if request.auth != null;
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
   }
 }

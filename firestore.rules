@@ -6,45 +6,41 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function hasUserDoc() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isAdmin() {
-      return isSignedIn() && hasUserDoc() && (getUserRole() == 'PRIMARY_ADMIN' || getUserRole() == 'SUB_ADMIN');
+      let data = getUserData();
+      return isSignedIn() && (data.role == 'PRIMARY_ADMIN' || data.role == 'SUB_ADMIN');
     }
 
     function isPrimaryAdmin() {
-      return isSignedIn() && hasUserDoc() && getUserRole() == 'PRIMARY_ADMIN';
+      let data = getUserData();
+      return isSignedIn() && data.role == 'PRIMARY_ADMIN';
     }
 
     function isTeacher() {
-      return isSignedIn() && hasUserDoc() && getUserRole() == 'TEACHER';
-    }
-
-    function isStaff() {
-      return isAdmin() || isTeacher();
+      let data = getUserData();
+      return isSignedIn() && data.role == 'TEACHER';
     }
 
     function isParent() {
-      return isSignedIn() && hasUserDoc() && getUserRole() == 'PARENT';
-    }
-
-    function isParentOf(studentId) {
-      return isParent() && (studentId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.studentIds);
+      let data = getUserData();
+      return isSignedIn() && data.role == 'PARENT';
     }
 
     function isStudent(studentId) {
       return isSignedIn() && request.auth.uid == studentId;
     }
 
+    function isParentOf(studentId) {
+      let data = getUserData();
+      return isParent() && (studentId in data.studentIds);
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow list: if isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isPrimaryAdmin() || 
                     (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentIds', 'role'])) ||
@@ -53,20 +49,22 @@ service cloud.firestore {
     }
 
     match /students/{studentId} {
-      allow read: if isStaff() || isParentOf(studentId) || isStudent(studentId);
-      allow list: if isStaff() || isParent();
-      allow write: if isAdmin();
+      allow read: if isAdmin() || isTeacher() || isParentOf(studentId) || isStudent(studentId);
+      allow list: if isAdmin() || isTeacher() || isParent();
+      allow create: if isSignedIn() && request.auth.uid == studentId;
+      allow update, delete: if isAdmin();
     }
 
     match /parents/{parentId} {
-      allow read: if isStaff() || request.auth.uid == parentId;
-      allow list: if isStaff();
-      allow write: if isAdmin();
+      allow read: if isAdmin() || isTeacher() || request.auth.uid == parentId;
+      allow list: if isAdmin() || isTeacher();
+      allow create: if isSignedIn() && request.auth.uid == parentId;
+      allow update, delete: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isStaff() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
-      allow list: if isStaff() || isParent();
+      allow read: if isAdmin() || isTeacher() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
+      allow list: if isAdmin() || isTeacher() || isParent();
       allow write: if isAdmin();
     }
 

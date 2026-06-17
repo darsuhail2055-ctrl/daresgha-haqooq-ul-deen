@@ -19,7 +19,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard size={18} />, roles: ['ALL'] },
-  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN'] },
+  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER'] },
   { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN'] },
   { label: 'Manage Admins', href: '/admins', icon: <ShieldAlert size={18} />, roles: ['PRIMARY_ADMIN'] },
   { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
@@ -37,8 +37,6 @@ export function Navbar({ role }: { role: Role }) {
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
-    } else {
-      localStorage.removeItem('scholarlite_demo_session');
     }
     router.push('/');
   };
@@ -71,7 +69,7 @@ export function Navbar({ role }: { role: Role }) {
       </div>
 
       <div className="p-4 border-t border-border">
-        <Button variant="ghost" onClick={handleLogout} className="w-full justify-start text-muted-foreground hover:text-destructive transition-colors gap-3 px-4 py-3 h-auto">
+        <Button variant="ghost" onClick={handleLogout} className="w-full justify-start text-muted-foreground hover:text-destructive gap-3 px-4 py-3 h-auto">
           <LogOut size={18} />
           Logout
         </Button>

@@ -8,7 +8,11 @@ export interface User {
   role: Role;
   avatar?: string;
   phone?: string;
+  address?: string; // For Parents
   subject?: string; // For Teachers
+  qualification?: string; // For Teachers
+  className?: string; // For Students
+  rollNumber?: string; // For Students
   studentIds?: string[]; // For Parents
 }
 
@@ -17,7 +21,7 @@ export interface Student {
   name: string;
   email: string;
   rollNumber: string;
-  admissionNumber: string;
+  admissionNumber?: string;
   className: string;
   section: string;
   parentId?: string;
@@ -30,6 +34,7 @@ export interface Parent {
   name: string;
   email: string;
   phone?: string;
+  address?: string;
   studentIds: string[];
   avatar?: string;
 }

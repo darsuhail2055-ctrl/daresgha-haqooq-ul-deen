@@ -6,17 +6,14 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare, KeyRound } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, Mail, Phone, Book, School, MapPin } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { signInWithEmailAndPassword, sendPasswordResetEmail, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Role } from '@/lib/types';
 
 const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
@@ -24,20 +21,17 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
-  const [supportLoading, setSupportLoading] = useState(false);
-  const [resetLoading, setResetLoading] = useState(false);
-  const [isContactOpen, setIsContactOpen] = useState(false);
-  const [isResetOpen, setIsResetOpen] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
   
-  const [supportForm, setSupportForm] = useState({
-    name: '',
-    email: '',
-    subject: 'Support Request',
-    message: ''
-  });
+  // Registration Fields
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<Role>('STUDENT');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [subject, setSubject] = useState('');
+  const [qualification, setQualification] = useState('');
+  const [className, setClassName] = useState('');
+  const [rollNumber, setRollNumber] = useState('');
 
   const router = useRouter();
   const auth = useAuth();
@@ -53,147 +47,82 @@ export default function LoginPage() {
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!auth) {
-      handleDemoLogin();
-      return;
-    }
+    if (!auth || !db) return;
     
     setLoading(true);
     try {
       if (mode === 'login') {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        const firebaseUser = userCredential.user;
-        
-        // Ensure Primary Admin role persists on every login for the specific email
-        if (db && firebaseUser.email === PRIMARY_ADMIN_EMAIL) {
-          const userDocRef = doc(db, 'users', firebaseUser.uid);
-          setDoc(userDocRef, {
-            id: firebaseUser.uid,
-            name: name || firebaseUser.displayName || 'Primary Admin',
-            email: firebaseUser.email,
-            role: 'PRIMARY_ADMIN',
-          }, { merge: true });
-        }
-        
+        await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Welcome back!", description: "Successfully signed in." });
       } else {
+        // Signup
         if (!name) {
-          toast({ variant: "destructive", title: "Missing Name", description: "Please enter your full name." });
+          toast({ variant: "destructive", title: "Error", description: "Please enter your name." });
           setLoading(false);
           return;
         }
+
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const firebaseUser = userCredential.user;
         
-        if (db) {
-          const userDocRef = doc(db, 'users', firebaseUser.uid);
-          const userData = {
+        const finalRole = email === PRIMARY_ADMIN_EMAIL ? 'PRIMARY_ADMIN' : role;
+        
+        const userProfile = {
+          id: firebaseUser.uid,
+          name,
+          email,
+          role: finalRole,
+          phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? phone : null,
+          address: finalRole === 'PARENT' ? address : null,
+          subject: finalRole === 'TEACHER' ? subject : null,
+          qualification: finalRole === 'TEACHER' ? qualification : null,
+          className: finalRole === 'STUDENT' ? className : null,
+          rollNumber: finalRole === 'STUDENT' ? rollNumber : null,
+          studentIds: [],
+        };
+
+        // Create user doc
+        await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
+
+        // Create specific entity record for management tracking
+        if (finalRole === 'STUDENT') {
+          await setDoc(doc(db, 'students', firebaseUser.uid), {
             id: firebaseUser.uid,
-            name: name,
-            email: email,
-            role: email === PRIMARY_ADMIN_EMAIL ? 'PRIMARY_ADMIN' : 'STUDENT',
-          };
-          
-          setDoc(userDocRef, userData)
-            .catch(async (err) => {
-              const permissionError = new FirestorePermissionError({
-                path: userDocRef.path,
-                operation: 'create',
-                requestResourceData: userData,
-              });
-              errorEmitter.emit('permission-error', permissionError);
-            });
+            name,
+            email,
+            className,
+            rollNumber,
+            section: 'A', // Default
+          });
+        } else if (finalRole === 'PARENT') {
+          await setDoc(doc(db, 'parents', firebaseUser.uid), {
+            id: firebaseUser.uid,
+            name,
+            email,
+            phone,
+            address,
+            studentIds: [],
+          });
         }
+
         toast({ title: "Account Created", description: "Your profile has been successfully set up." });
       }
       router.push('/dashboard');
     } catch (error: any) {
       console.error("Auth error:", error);
-      let message = "An error occurred. Please try again.";
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        message = "Invalid credentials. Please check your email and password.";
-      } else if (error.code === 'auth/email-already-in-use') {
-        message = "This email is already registered.";
-      }
-      
       toast({
         variant: "destructive",
-        title: mode === 'login' ? "Login Failed" : "Sign Up Failed",
-        description: message,
+        title: "Error",
+        description: error.message || "Authentication failed.",
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoLogin = () => {
-    localStorage.setItem('scholarlite_demo_session', 'true');
-    window.dispatchEvent(new Event('storage'));
-    router.push('/dashboard');
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetEmail) return;
-
-    setResetLoading(true);
-    if (!auth) {
-      setTimeout(() => {
-        toast({ title: "Demo Mode", description: "Reset email simulation complete." });
-        setResetLoading(false);
-        setIsResetOpen(false);
-      }, 800);
-      return;
-    }
-
-    try {
-      await sendPasswordResetEmail(auth, resetEmail);
-      toast({ title: "Reset Email Sent", description: "Please check your inbox." });
-      setIsResetOpen(false);
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Reset Failed", description: error.message });
-    } finally {
-      setResetLoading(false);
-    }
-  };
-
-  const handleContactAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supportForm.name || !supportForm.email || !supportForm.message) return;
-
-    setSupportLoading(true);
-    if (!db) {
-      setTimeout(() => {
-        setIsContactOpen(false);
-        setSupportLoading(false);
-      }, 800);
-      return;
-    }
-
-    const messageId = `msg_${Date.now()}`;
-    const docRef = doc(db, 'support_messages', messageId);
-    const payload = { ...supportForm, id: messageId, timestamp: new Date().toISOString() };
-
-    setDoc(docRef, payload)
-      .then(() => {
-        toast({ title: "Message Sent", description: "Admin will review shortly." });
-        setIsContactOpen(false);
-      })
-      .catch(async (error) => {
-        const permissionError = new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'create',
-          requestResourceData: payload,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      })
-      .finally(() => setSupportLoading(false));
-  };
-
   if (userLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="animate-spin text-primary" size={40} />
       </div>
     );
@@ -201,91 +130,116 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-      <div className="mb-10 flex flex-col items-center text-center space-y-3">
-        <div className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center text-primary-foreground shadow-2xl">
-          <GraduationCap size={48} />
+      <div className="mb-8 flex flex-col items-center text-center space-y-2">
+        <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center text-primary-foreground shadow-lg">
+          <GraduationCap size={36} />
         </div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-primary">ScholarLite</h1>
+        <h1 className="text-3xl font-bold text-primary">ScholarLite</h1>
+        <p className="text-muted-foreground">Modern School Management</p>
       </div>
 
-      <Card className="w-full max-w-md border-none shadow-2xl bg-card/80 backdrop-blur-xl">
+      <Card className="w-full max-w-lg shadow-xl border-none">
         <CardHeader>
           <CardTitle className="text-2xl font-bold text-center">
-            {mode === 'login' ? 'Login' : 'Create Account'}
+            {mode === 'login' ? 'Welcome Back' : 'Create Account'}
           </CardTitle>
           <CardDescription className="text-center">
-            Professional school management platform
+            {mode === 'login' ? 'Login to access your dashboard' : 'Join our school community today'}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleAuth}>
           <CardContent className="space-y-4">
-            {mode === 'signup' && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <div className="relative">
-                  <UserCircle className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                  <Input id="name" type="text" placeholder="John Doe" className="pl-10" value={name} onChange={(e) => setName(e.target.value)} required />
-                </div>
-              </div>
-            )}
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <Input id="email" type="email" placeholder="admin@scholarlite.edu" className="pl-10" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              </div>
+              <Label htmlFor="email">Email Address</Label>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-10" />
-              </div>
+              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4 pb-8">
-            <Button className="w-full font-bold h-12" type="submit" disabled={loading}>
-              {loading && <Loader2 className="animate-spin mr-2" size={20} />}
-              {mode === 'login' ? "Sign In" : "Create Account"}
-            </Button>
-            
-            <Button variant="ghost" size="sm" type="button" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
-              {mode === 'login' ? "Need an account? Sign Up" : "Have an account? Login"}
-            </Button>
 
-            <div className="flex items-center justify-center gap-4 pt-4 border-t w-full">
-              <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
-                <DialogTrigger asChild>
-                  <button type="button" className="text-xs text-muted-foreground hover:text-primary">Forgot Password?</button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Reset Password</DialogTitle>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <Input placeholder="your@email.com" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
-                    <Button onClick={handleResetPassword} disabled={resetLoading}>Send Reset Link</Button>
+            {mode === 'signup' && (
+              <div className="space-y-6 pt-4 border-t">
+                <div className="space-y-2">
+                  <Label>Register As</Label>
+                  <RadioGroup value={role} onValueChange={(v) => setRole(v as Role)} className="flex gap-4">
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="STUDENT" id="r-student" />
+                      <Label htmlFor="r-student">Student</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="PARENT" id="r-parent" />
+                      <Label htmlFor="r-parent">Parent</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="TEACHER" id="r-teacher" />
+                      <Label htmlFor="r-teacher">Teacher</Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                <div className="space-y-4 animate-in fade-in duration-300">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Full Name</Label>
+                    <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
                   </div>
-                </DialogContent>
-              </Dialog>
-              <div className="w-px h-3 bg-border"></div>
-              <Dialog open={isContactOpen} onOpenChange={setIsContactOpen}>
-                <DialogTrigger asChild>
-                  <button type="button" className="text-xs text-muted-foreground hover:text-primary">Support Desk</button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Contact Admin</DialogTitle>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <Input placeholder="Your Name" value={supportForm.name} onChange={(e) => setSupportForm({...supportForm, name: e.target.value})} />
-                    <Input placeholder="Your Email" value={supportForm.email} onChange={(e) => setSupportForm({...supportForm, email: e.target.value})} />
-                    <Textarea placeholder="How can we help?" value={supportForm.message} onChange={(e) => setSupportForm({...supportForm, message: e.target.value})} />
-                    <Button onClick={handleContactAdmin} disabled={supportLoading}>Send Message</Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
+
+                  {role === 'PARENT' && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">Phone Number</Label>
+                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="address">Address</Label>
+                        <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} required />
+                      </div>
+                    </>
+                  )}
+
+                  {role === 'TEACHER' && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">Phone Number</Label>
+                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="subject">Subject Expertise</Label>
+                        <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics" required />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="qualification">Qualification</Label>
+                        <Input id="qualification" value={qualification} onChange={(e) => setQualification(e.target.value)} placeholder="e.g. M.Sc, B.Ed" required />
+                      </div>
+                    </>
+                  )}
+
+                  {role === 'STUDENT' && (
+                    <>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="class">Class/Grade</Label>
+                          <Input id="class" value={className} onChange={(e) => setClassName(e.target.value)} required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="roll">Roll Number</Label>
+                          <Input id="roll" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </CardContent>
+          <CardFooter className="flex flex-col gap-4">
+            <Button className="w-full font-bold h-12" type="submit" disabled={loading}>
+              {loading ? <Loader2 className="animate-spin mr-2" /> : null}
+              {mode === 'login' ? "Sign In" : "Register Profile"}
+            </Button>
+            <Button variant="ghost" className="w-full" type="button" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
+              {mode === 'login' ? "New user? Create an account" : "Already have an account? Login"}
+            </Button>
           </CardFooter>
         </form>
       </Card>

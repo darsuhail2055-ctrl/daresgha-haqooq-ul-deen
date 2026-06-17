@@ -71,12 +71,24 @@ export default function LoginPage() {
         const firebaseUser = userCredential.user;
         
         if (db) {
-          await setDoc(doc(db, 'users', firebaseUser.uid), {
+          const userDocRef = doc(db, 'users', firebaseUser.uid);
+          const userData = {
             id: firebaseUser.uid,
             name: name,
             email: email,
             role: 'ADMIN',
-          });
+          };
+          
+          // Non-blocking write for the user profile
+          setDoc(userDocRef, userData)
+            .catch(async (err) => {
+              const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: userData,
+              });
+              errorEmitter.emit('permission-error', permissionError);
+            });
         }
         toast({ title: "Account Created", description: "Your profile has been successfully set up." });
       }
@@ -91,7 +103,7 @@ export default function LoginPage() {
       if (error.code === 'auth/weak-password') message = "Password should be at least 6 characters.";
       if (error.code === 'auth/invalid-credential') message = "Invalid credentials. Please check your email and password.";
       if (error.code === 'auth/configuration-not-found') {
-        message = "Email/Password authentication is not enabled in the Firebase Console. Please enable it in the Authentication tab of your Firebase project.";
+        message = "Email/Password authentication is not enabled in the Firebase Console.";
       }
       
       toast({

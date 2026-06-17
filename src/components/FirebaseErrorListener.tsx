@@ -10,15 +10,13 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handlePermissionError = (error: FirestorePermissionError) => {
+      // Surface the error to the user via a toast.
+      // The Next.js development overlay will also catch the error if thrown centrally.
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
         description: `Operation ${error.context.operation} failed at ${error.context.path}. Check your security rules.`,
       });
-      
-      if (process.env.NODE_ENV === 'development') {
-         console.error('Firestore Security Rules Error:', error.context);
-      }
     };
 
     errorEmitter.on('permission-error', handlePermissionError);

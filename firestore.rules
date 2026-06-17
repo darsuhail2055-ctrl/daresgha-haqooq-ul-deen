@@ -1,58 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // HELPER FUNCTIONS
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Helper to get user data safely
-    function getUserData() {
-      let path = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(path) ? get(path).data : null;
-    }
-
-    // Helper to check roles
-    function hasRole(roles) {
-      let data = getUserData();
-      return isSignedIn() && data != null && data.role in roles;
-    }
-
-    // USER PROFILES
-    match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && request.auth.uid == userId;
-      allow delete: if hasRole(['ADMIN']);
-    }
-
-    // STUDENTS
-    match /students/{studentId} {
-      allow read: if isSignedIn();
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
-    }
-
-    // PARENTS
-    match /parents/{parentId} {
-      allow read: if isSignedIn();
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
-    }
-
-    // ATTENDANCE
-    match /attendance/{recordId} {
-      allow read: if isSignedIn();
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
-    }
-
-    // NOTICES
-    match /notices/{noticeId} {
-      allow read: if isSignedIn();
-      allow write: if hasRole(['ADMIN', 'TEACHER']);
-    }
-
-    // SUPPORT MESSAGES
+    // Allow public creation of support messages (for the login page contact form)
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, update, delete: if hasRole(['ADMIN']);
+      allow read, write: if request.auth != null;
+    }
+
+    // Allow authenticated users to read and write everything else
+    // This provides a broad access policy for MVP development
+    match /{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }

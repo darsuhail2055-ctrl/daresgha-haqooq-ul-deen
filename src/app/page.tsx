@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare, KeyRound } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -23,7 +23,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [supportLoading, setSupportLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
   
   const [supportForm, setSupportForm] = useState({
     name: '',
@@ -72,15 +75,59 @@ export default function LoginPage() {
     router.push('/dashboard');
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetEmail) {
+      toast({ variant: "destructive", title: "Missing Email", description: "Please enter your email address to receive a reset link." });
+      return;
+    }
+
+    setResetLoading(true);
+    if (!auth) {
+      // Demo mode fallback
+      setTimeout(() => {
+        toast({
+          title: "Demo Mode Success",
+          description: "In production, a password reset email would be sent to " + resetEmail,
+        });
+        setResetLoading(false);
+        setIsResetOpen(false);
+        setResetEmail('');
+      }, 1000);
+      return;
+    }
+
+    try {
+      await sendPasswordResetEmail(auth, resetEmail);
+      toast({
+        title: "Reset Email Sent",
+        description: "Password reset email sent. Please check your inbox for instructions.",
+      });
+      setIsResetOpen(false);
+      setResetEmail('');
+    } catch (error: any) {
+      let message = "Could not send reset email. Please try again.";
+      if (error.code === 'auth/user-not-found') message = "No account found with this email address.";
+      if (error.code === 'auth/invalid-email') message = "The email address is invalid.";
+      
+      toast({
+        variant: "destructive",
+        title: "Reset Failed",
+        description: message,
+      });
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const handleContactAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setSupportLoading(true);
 
     if (!db) {
-      // Development fallback if Firebase isn't configured
       toast({
         title: "Message Simulation",
-        description: "Firebase is not configured. In a production environment, this message would be stored in Firestore.",
+        description: "Firebase is not configured. Message would be stored in Firestore.",
       });
       setSupportLoading(false);
       setIsContactOpen(false);
@@ -203,65 +250,100 @@ export default function LoginPage() {
             </Button>
             
             <div className="text-center text-xs text-muted-foreground flex flex-col gap-2">
-              <span>Forgot your password?</span>
-              <Dialog open={isContactOpen} onOpenChange={setIsContactOpen}>
-                <DialogTrigger asChild>
-                  <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
-                  <DialogHeader>
-                    <DialogTitle>Contact Support</DialogTitle>
-                    <DialogDescription>
-                      Locked out? Send a message to the school administrator.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleContactAdmin} className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="support-name">Name</Label>
-                      <Input 
-                        id="support-name" 
-                        value={supportForm.name} 
-                        onChange={(e) => setSupportForm({...supportForm, name: e.target.value})}
-                        placeholder="Your full name" 
-                        required 
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="support-email">Contact Email</Label>
-                      <Input 
-                        id="support-email" 
-                        type="email"
-                        value={supportForm.email} 
-                        onChange={(e) => setSupportForm({...supportForm, email: e.target.value})}
-                        placeholder="Where can we reach you?" 
-                        required 
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="support-message">Message</Label>
-                      <Textarea 
-                        id="support-message" 
-                        value={supportForm.message} 
-                        onChange={(e) => setSupportForm({...supportForm, message: e.target.value})}
-                        placeholder="Explain your issue..." 
-                        className="min-h-[100px]"
-                        required 
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2 pt-2">
-                      <Button type="submit" disabled={supportLoading}>
-                        {supportLoading && <Loader2 className="animate-spin mr-2" size={16} />}
-                        <MessageSquare size={16} className="mr-2" />
-                        Send Message
+              <div className="flex items-center justify-center gap-2">
+                <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
+                  <DialogTrigger asChild>
+                    <button type="button" className="text-primary hover:underline font-medium">Forgot Password?</button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle className="flex items-center gap-2">
+                        <KeyRound className="text-primary" size={20} />
+                        Reset Password
+                      </DialogTitle>
+                      <DialogDescription>
+                        Enter your email address and we'll send you a link to reset your password.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleResetPassword} className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="reset-email">Account Email</Label>
+                        <Input 
+                          id="reset-email" 
+                          type="email"
+                          value={resetEmail} 
+                          onChange={(e) => setResetEmail(e.target.value)}
+                          placeholder="your-email@example.com" 
+                          required 
+                        />
+                      </div>
+                      <Button type="submit" disabled={resetLoading} className="w-full">
+                        {resetLoading && <Loader2 className="animate-spin mr-2" size={16} />}
+                        Send Reset Link
                       </Button>
-                      <Button type="button" variant="outline" onClick={openMailTo}>
-                        <Mail size={16} className="mr-2" />
-                        Direct Email Support
-                      </Button>
-                    </div>
-                  </form>
-                </DialogContent>
-              </Dialog>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+                <span className="text-muted-foreground">|</span>
+                <Dialog open={isContactOpen} onOpenChange={setIsContactOpen}>
+                  <DialogTrigger asChild>
+                    <button type="button" className="text-primary hover:underline font-medium">Contact Admin</button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle>Contact Support</DialogTitle>
+                      <DialogDescription>
+                        Need help? Send a message to the school administrator.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleContactAdmin} className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="support-name">Name</Label>
+                        <Input 
+                          id="support-name" 
+                          value={supportForm.name} 
+                          onChange={(e) => setSupportForm({...supportForm, name: e.target.value})}
+                          placeholder="Your full name" 
+                          required 
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="support-email">Contact Email</Label>
+                        <Input 
+                          id="support-email" 
+                          type="email"
+                          value={supportForm.email} 
+                          onChange={(e) => setSupportForm({...supportForm, email: e.target.value})}
+                          placeholder="Where can we reach you?" 
+                          required 
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="support-message">Message</Label>
+                        <Textarea 
+                          id="support-message" 
+                          value={supportForm.message} 
+                          onChange={(e) => setSupportForm({...supportForm, message: e.target.value})}
+                          placeholder="Explain your issue..." 
+                          className="min-h-[100px]"
+                          required 
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2 pt-2">
+                        <Button type="submit" disabled={supportLoading}>
+                          {supportLoading && <Loader2 className="animate-spin mr-2" size={16} />}
+                          <MessageSquare size={16} className="mr-2" />
+                          Send Message
+                        </Button>
+                        <Button type="button" variant="outline" onClick={openMailTo}>
+                          <Mail size={16} className="mr-2" />
+                          Direct Email Support
+                        </Button>
+                      </div>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
             </div>
           </CardFooter>
         </form>

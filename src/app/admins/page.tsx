@@ -27,12 +27,14 @@ export default function AdminsPage() {
     if (!db || !authUser) return null;
     return doc(db, 'users', authUser.uid);
   }, [db, authUser]);
-  const { data: profile } = useDoc<User>(profileRef);
+  const { data: profile, loading: profileLoading } = useDoc<User>(profileRef);
+
+  const isPrimaryAdmin = profile?.role === 'PRIMARY_ADMIN';
 
   const usersQuery = useMemoFirebase(() => {
-    if (!db || !authUser) return null;
+    if (!db || !isPrimaryAdmin) return null;
     return collection(db, 'users');
-  }, [db, authUser]);
+  }, [db, isPrimaryAdmin]);
   const { data: users, loading: usersLoading } = useCollection<User>(usersQuery);
 
   const handleUpdateRole = (userId: string, role: Role) => {
@@ -61,9 +63,9 @@ export default function AdminsPage() {
       .then(() => toast({ title: "User Removed" }));
   };
 
-  if (authLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
 
-  if (profile?.role !== 'PRIMARY_ADMIN') {
+  if (!isPrimaryAdmin) {
     return (
       <DashboardLayout user={profile as User || { role: 'STUDENT' }}>
         <Alert variant="destructive" className="max-w-2xl mx-auto mt-10">

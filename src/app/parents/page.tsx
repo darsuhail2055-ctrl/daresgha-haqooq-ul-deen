@@ -3,11 +3,11 @@
 
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon, Loader2 } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon, Loader2, AlertTriangle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -17,9 +17,10 @@ import { Parent, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function ParentsPage() {
-  const { user } = useUser();
+  const { user, loading: authLoading } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
@@ -34,11 +35,18 @@ export default function ParentsPage() {
     studentIds: [],
   });
 
-  const parentsQuery = useMemoFirebase(() => {
-    // Only query if both db and user are ready to prevent permission errors
+  const profileDocRef = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return collection(db, 'parents');
+    return doc(db, 'users', user.uid);
   }, [db, user]);
+  const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
+
+  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+
+  const parentsQuery = useMemoFirebase(() => {
+    if (!db || !isAdmin) return null;
+    return collection(db, 'parents');
+  }, [db, isAdmin]);
 
   const { data: parents, loading } = useCollection<Parent>(parentsQuery);
 
@@ -48,6 +56,7 @@ export default function ParentsPage() {
   );
 
   const handleOpenDialog = (parent?: Parent) => {
+    if (!isAdmin) return;
     if (parent) {
       setEditingParent(parent);
       setFormData(parent);
@@ -64,10 +73,7 @@ export default function ParentsPage() {
   };
 
   const handleSave = () => {
-    if (!db) {
-      toast({ variant: "destructive", title: "Connection Error", description: "Database is not connected." });
-      return;
-    }
+    if (!db || !isAdmin) return;
     if (!formData.name || !formData.email) {
       toast({ variant: "destructive", title: "Missing fields", description: "Name and Email are required." });
       return;
@@ -100,12 +106,12 @@ export default function ParentsPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!db) return;
+    if (!db || !isAdmin) return;
     if (!confirm("Are you sure you want to delete this parent record?")) return;
     const docRef = doc(db, 'parents', id);
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: "Parent Deleted", description: "The record has been permanently removed." });
+        toast({ title: "Parent Deleted" });
       })
       .catch(async (err) => {
         const permissionError = new FirestorePermissionError({
@@ -116,15 +122,29 @@ export default function ParentsPage() {
       });
   };
 
-  if (!user) return null;
+  if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+
+  if (!isAdmin) {
+    return (
+      <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
+        <Alert variant="destructive" className="max-w-2xl mx-auto mt-10">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Administrative Access Only</AlertTitle>
+          <AlertDescription>
+            You do not have permission to manage parent records.
+          </AlertDescription>
+        </Alert>
+      </DashboardLayout>
+    );
+  }
 
   return (
-    <DashboardLayout user={user as unknown as User}>
+    <DashboardLayout user={profileData as User}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Parent Management</h1>
-            <p className="text-muted-foreground">Manage persistent parent contacts and student links.</p>
+            <p className="text-muted-foreground">Manage parent contacts and child links.</p>
           </div>
           <Button className="gap-2 font-semibold" onClick={() => handleOpenDialog()}>
             <Plus size={18} />
@@ -194,7 +214,7 @@ export default function ParentsPage() {
               </div>
             ) : (
               <div className="text-center py-12 text-muted-foreground">
-                 {searchTerm ? "No parents found matching your search." : "No parent records found. Create one to manage student links."}
+                 {searchTerm ? "No parents found matching your search." : "No parent records found."}
               </div>
             )}
           </CardContent>

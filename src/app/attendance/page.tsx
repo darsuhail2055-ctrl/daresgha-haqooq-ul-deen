@@ -32,20 +32,25 @@ export default function AttendancePage() {
     if (!db || !user) return null;
     return doc(db, 'users', user.uid);
   }, [db, user]);
-  const { data: profileData } = useDoc<User>(profileDocRef);
+  const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
+  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  const isStaff = isAdmin || profileData?.role === 'TEACHER';
+  const isParent = profileData?.role === 'PARENT';
+
+  // Only staff can list all students. Parents can see their children via rules but we filter the list here for UI.
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !profileData || (!isStaff && !isParent)) return null;
     return collection(db, 'students');
-  }, [db, user]);
+  }, [db, profileData, isStaff, isParent]);
   
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
   const recordsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !profileData || (!isStaff && !isParent)) return null;
     return query(collection(db, 'attendance'), where('date', '==', dateString));
-  }, [db, user, dateString]);
+  }, [db, profileData, isStaff, isParent, dateString]);
   
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 
@@ -59,20 +64,30 @@ export default function AttendancePage() {
     }
   }, [records]);
 
+  // Filter students if the user is a parent
+  const visibleStudents = useMemo(() => {
+    if (!students) return [];
+    if (isStaff) return students;
+    if (isParent && profileData?.studentIds) {
+      return students.filter(s => profileData.studentIds?.includes(s.id));
+    }
+    return [];
+  }, [students, isStaff, isParent, profileData]);
+
   const stats = useMemo(() => {
     const present = Object.values(attendance).filter(v => v === 'Present').length;
     const absent = Object.values(attendance).filter(v => v === 'Absent').length;
     const late = Object.values(attendance).filter(v => v === 'Late').length;
-    const total = students?.length || 0;
+    const total = visibleStudents.length || 0;
     return { present, absent, late, pending: total - (present + absent + late) };
-  }, [attendance, students]);
+  }, [attendance, visibleStudents]);
 
   const handleStatusChange = (studentId: string, status: string) => {
     setAttendance(prev => ({ ...prev, [studentId]: status }));
   };
 
   const handleSaveAttendance = () => {
-    if (!db) return;
+    if (!db || !isAdmin) return;
     setSaving(true);
     
     const time = format(new Date(), "HH:mm");
@@ -95,15 +110,13 @@ export default function AttendancePage() {
 
     Promise.all(promises)
       .then(() => {
-        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been saved at ${time}.` });
+        toast({ title: "Attendance Saved", description: `Records for ${format(date, "PPP")} have been saved.` });
       })
       .catch(() => {})
       .finally(() => setSaving(false));
   };
 
-  if (userLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
-
-  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  if (userLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
 
   return (
     <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
@@ -111,7 +124,7 @@ export default function AttendancePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Detailed daily records for all grade levels.</p>
+            <p className="text-muted-foreground">Daily records for student presence.</p>
           </div>
           
           <Popover>
@@ -134,47 +147,47 @@ export default function AttendancePage() {
           <StatMiniCard label="Pending" value={stats.pending} color="text-muted-foreground" />
         </div>
 
-        {isAdmin ? (
-          <Card className="border-none shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PieChart size={20} className="text-primary" />
-                Mark Attendance
-              </CardTitle>
-              <CardDescription>Records for {format(date, "MMMM d, yyyy")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loadingStudents ? (
-                <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
-              ) : (
-                <>
-                  <div className="rounded-md border border-border">
-                    <Table>
-                      <TableHeader className="bg-muted/50">
-                        <TableRow>
-                          <TableHead>Student Name</TableHead>
-                          <TableHead>Roll No.</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right">Action</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {(students || []).map((student) => (
-                          <TableRow key={student.id} className="hover:bg-muted/20">
-                            <TableCell className="font-semibold">{student.name}</TableCell>
-                            <TableCell>{student.rollNumber}</TableCell>
-                            <TableCell>
-                              {attendance[student.id] ? (
-                                <Badge className={cn(
-                                  "font-bold",
-                                  attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700",
-                                  attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700",
-                                  attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700"
-                                )}>
-                                  {attendance[student.id]}
-                                </Badge>
-                              ) : <span className="text-muted-foreground text-xs italic">Not Marked</span>}
-                            </TableCell>
+        <Card className="border-none shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PieChart size={20} className="text-primary" />
+              {isAdmin ? "Mark Attendance" : "Attendance Records"}
+            </CardTitle>
+            <CardDescription>Records for {format(date, "MMMM d, yyyy")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingStudents ? (
+              <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
+            ) : (
+              <>
+                <div className="rounded-md border border-border">
+                  <Table>
+                    <TableHeader className="bg-muted/50">
+                      <TableRow>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead>Roll No.</TableHead>
+                        <TableHead>Status</TableHead>
+                        {isAdmin && <TableHead className="text-right">Action</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleStudents.map((student) => (
+                        <TableRow key={student.id} className="hover:bg-muted/20">
+                          <TableCell className="font-semibold">{student.name}</TableCell>
+                          <TableCell>{student.rollNumber}</TableCell>
+                          <TableCell>
+                            {attendance[student.id] ? (
+                              <Badge className={cn(
+                                "font-bold",
+                                attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700",
+                                attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700",
+                                attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700"
+                              )}>
+                                {attendance[student.id]}
+                              </Badge>
+                            ) : <span className="text-muted-foreground text-xs italic">Not Marked</span>}
+                          </TableCell>
+                          {isAdmin && (
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1">
                                 {['Present', 'Absent', 'Late'].map((s) => (
@@ -196,30 +209,29 @@ export default function AttendancePage() {
                                 ))}
                               </div>
                             </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                {isAdmin && visibleStudents.length > 0 && (
                   <div className="mt-6 flex justify-end">
                     <Button onClick={handleSaveAttendance} disabled={saving} className="bg-primary hover:bg-primary/90 font-bold px-8">
                       {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
                       Save All Records
                     </Button>
                   </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        ) : (
-          <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Administrative Restricted</AlertTitle>
-            <AlertDescription>
-              {profileData?.role === 'PARENT' ? "Parents can view history but not modify records." : "Only Primary or Sub Admins can modify attendance."}
-            </AlertDescription>
-          </Alert>
-        )}
+                )}
+                {visibleStudents.length === 0 && (
+                  <div className="text-center py-12 text-muted-foreground italic">
+                    No students found to display attendance for.
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </DashboardLayout>
   );

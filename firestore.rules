@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -5,39 +6,51 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function isAdmin() {
-      return isSignedIn() && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isPrimaryAdmin() {
+      return isSignedIn() && getUserData().role == 'PRIMARY_ADMIN';
+    }
+
+    function isSubAdmin() {
+      return isSignedIn() && getUserData().role == 'SUB_ADMIN';
+    }
+
+    function isAnyAdmin() {
+      return isPrimaryAdmin() || isSubAdmin();
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow write: if request.auth != null && request.auth.uid == userId;
+      // Only Primary Admin can change roles. Users can update their own non-role data.
+      allow write: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == getUserData().role);
     }
 
     match /students/{studentId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAnyAdmin();
     }
 
     match /parents/{parentId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAnyAdmin();
     }
 
     match /attendance/{recordId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAnyAdmin();
     }
 
     match /notices/{noticeId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAnyAdmin();
     }
 
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, write: if isAdmin();
+      allow read, write: if isAnyAdmin();
     }
   }
 }

@@ -1,9 +1,10 @@
+
 "use client"
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { BookOpen, Calendar, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Megaphone, Users, Heart } from 'lucide-react';
+import { BookOpen, Calendar, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Megaphone, Users, Heart, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Role } from '@/lib/types';
 import { useAuth } from '@/firebase';
@@ -18,12 +19,13 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard size={18} />, roles: ['ALL'] },
-  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['ADMIN'] },
-  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['ADMIN'] },
-  { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
+  { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN'] },
+  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN'] },
+  { label: 'Manage Admins', href: '/admins', icon: <ShieldAlert size={18} />, roles: ['PRIMARY_ADMIN'] },
+  { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
   { label: 'Homework', href: '/homework', icon: <BookOpen size={18} />, roles: ['TEACHER', 'STUDENT', 'PARENT'] },
   { label: 'Notices', href: '/notices', icon: <Megaphone size={18} />, roles: ['ALL'] },
-  { label: 'Academics', href: '/academics', icon: <GraduationCap size={18} />, roles: ['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'] },
+  { label: 'Academics', href: '/academics', icon: <GraduationCap size={18} />, roles: ['ALL'] },
   { label: 'Timetable', href: '/timetable', icon: <Calendar size={18} />, roles: ['STUDENT', 'TEACHER'] },
 ];
 
@@ -82,7 +84,7 @@ export function MobileNav({ role }: { role: Role }) {
   const pathname = usePathname();
   const filteredItems = navItems.filter(item => 
     item.roles.includes('ALL') || (role && item.roles.includes(role))
-  ).slice(0, 5); // Keep it small for mobile
+  ).slice(0, 5);
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border flex justify-around md:hidden z-50 py-2 h-16">

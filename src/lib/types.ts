@@ -1,5 +1,5 @@
 
-export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT';
+export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'STUDENT';
 
 export interface User {
   id: string;

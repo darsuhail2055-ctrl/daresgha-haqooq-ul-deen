@@ -9,7 +9,7 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
-        "role": { "type": "string", "enum": ["ADMIN", "TEACHER", "STUDENT", "PARENT"] },
+        "role": { "type": "string", "enum": ["PRIMARY_ADMIN", "SUB_ADMIN", "TEACHER", "STUDENT"] },
         "avatar": { "type": "string" }
       },
       "required": ["id", "name", "email", "role"]

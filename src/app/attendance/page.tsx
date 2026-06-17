@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from 'react';
@@ -7,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Download, Loader2, AlertCircle } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Loader2, AlertCircle } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -27,12 +28,11 @@ export default function AttendancePage() {
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  // Fetch full user profile to check role
   const profileDocRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'users', user.uid);
   }, [db, user]);
-  const { data: profileData } = useDoc<any>(profileDocRef);
+  const { data: profileData } = useDoc<User>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -70,11 +70,7 @@ export default function AttendancePage() {
     const promises = Object.entries(attendance).map(([studentId, status]) => {
       const id = `${dateString}_${studentId}`;
       const docRef = doc(db, 'attendance', id);
-      const data = {
-        studentId,
-        date: dateString,
-        status
-      };
+      const data = { studentId, date: dateString, status };
       
       return setDoc(docRef, data, { merge: true })
         .catch(async (err) => {
@@ -96,15 +92,9 @@ export default function AttendancePage() {
       .finally(() => setSaving(false));
   };
 
-  if (userLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-background">
-        <Loader2 className="animate-spin text-primary" size={40} />
-      </div>
-    );
-  }
+  if (userLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
 
-  const isAdmin = profileData?.role === 'ADMIN';
+  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
 
   return (
     <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
@@ -112,22 +102,20 @@ export default function AttendancePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary">Attendance Tracker</h1>
-            <p className="text-muted-foreground">Admin-controlled daily attendance logs</p>
+            <p className="text-muted-foreground">Managed by Administrators and Staff</p>
           </div>
           
-          <div className="flex items-center gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className={cn("justify-start text-left font-normal w-[240px]", !date && "text-muted-foreground")}>
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP") : <span>Pick a date</span>}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end">
-                <Calendar mode="single" selected={date} onSelect={(d) => d && setDate(d)} initialFocus />
-              </PopoverContent>
-            </Popover>
-          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="w-[240px] justify-start text-left font-normal">
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date ? format(date, "PPP") : <span>Pick a date</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <Calendar mode="single" selected={date} onSelect={(d) => d && setDate(d)} initialFocus />
+            </PopoverContent>
+          </Popover>
         </div>
 
         {isAdmin ? (
@@ -139,7 +127,7 @@ export default function AttendancePage() {
             <CardContent>
               {loadingStudents ? (
                 <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
-              ) : students && students.length > 0 ? (
+              ) : (
                 <>
                   <Table>
                     <TableHeader>
@@ -147,55 +135,38 @@ export default function AttendancePage() {
                         <TableHead>Student</TableHead>
                         <TableHead>Roll No.</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Mark Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {students.map((student) => (
+                      {(students || []).map((student) => (
                         <TableRow key={student.id}>
                           <TableCell className="font-medium">{student.name}</TableCell>
                           <TableCell>{student.rollNumber}</TableCell>
                           <TableCell>
                             {attendance[student.id] ? (
-                              <Badge 
-                                className={cn(
-                                  attendance[student.id] === 'Present' && "bg-green-600",
-                                  attendance[student.id] === 'Absent' && "bg-red-600",
-                                  attendance[student.id] === 'Late' && "bg-amber-600"
-                                )}
-                              >
+                              <Badge className={cn(
+                                attendance[student.id] === 'Present' && "bg-green-600",
+                                attendance[student.id] === 'Absent' && "bg-red-600",
+                                attendance[student.id] === 'Late' && "bg-amber-600"
+                              )}>
                                 {attendance[student.id]}
                               </Badge>
-                            ) : (
-                              <span className="text-muted-foreground text-xs italic">Not Marked</span>
-                            )}
+                            ) : <span className="text-muted-foreground text-xs italic">Pending</span>}
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              <Button 
-                                size="sm" 
-                                variant={attendance[student.id] === 'Present' ? 'default' : 'outline'}
-                                className={cn(attendance[student.id] === 'Present' && "bg-green-600 hover:bg-green-700")}
-                                onClick={() => handleStatusChange(student.id, 'Present')}
-                              >
-                                Present
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant={attendance[student.id] === 'Absent' ? 'default' : 'outline'}
-                                className={cn(attendance[student.id] === 'Absent' && "bg-red-600 hover:bg-red-700")}
-                                onClick={() => handleStatusChange(student.id, 'Absent')}
-                              >
-                                Absent
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant={attendance[student.id] === 'Late' ? 'default' : 'outline'}
-                                className={cn(attendance[student.id] === 'Late' && "bg-amber-600 hover:bg-amber-700")}
-                                onClick={() => handleStatusChange(student.id, 'Late')}
-                              >
-                                Late
-                              </Button>
+                            <div className="flex justify-end gap-1">
+                              {['Present', 'Absent', 'Late'].map((s) => (
+                                <Button 
+                                  key={s}
+                                  size="sm" 
+                                  variant={attendance[student.id] === s ? 'default' : 'outline'}
+                                  className={cn(attendance[student.id] === s && s === 'Present' && "bg-green-600")}
+                                  onClick={() => handleStatusChange(student.id, s)}
+                                >
+                                  {s[0]}
+                                </Button>
+                              ))}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -203,26 +174,20 @@ export default function AttendancePage() {
                     </TableBody>
                   </Table>
                   <div className="mt-6 flex justify-end">
-                    <Button className="px-8 font-semibold" onClick={handleSaveAttendance} disabled={saving}>
+                    <Button onClick={handleSaveAttendance} disabled={saving}>
                       {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-                      {saving ? "Saving..." : "Save Daily Records"}
+                      Save Records
                     </Button>
                   </div>
                 </>
-              ) : (
-                <div className="text-center py-12 text-muted-foreground italic">
-                  No students found. Only admins can register students.
-                </div>
               )}
             </CardContent>
           </Card>
         ) : (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Access Restricted</AlertTitle>
-            <AlertDescription>
-              Only Administrators can mark or edit attendance. Please contact your system admin if you believe this is an error.
-            </AlertDescription>
+            <AlertTitle>Administrative Feature</AlertTitle>
+            <AlertDescription>Only Primary or Sub Admins can modify attendance records.</AlertDescription>
           </Alert>
         )}
       </div>

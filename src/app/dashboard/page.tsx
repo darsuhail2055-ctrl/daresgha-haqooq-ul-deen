@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,7 +7,7 @@ import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck } from 'lucide-react';
+import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy, doc } from 'firebase/firestore';
@@ -26,7 +27,7 @@ export default function Dashboard() {
     return doc(db, 'users', user.uid);
   }, [db, user]);
 
-  const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
+  const { data: profileData } = useDoc<User>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -58,12 +59,13 @@ export default function Dashboard() {
   const userData = profileData || (user ? { 
     id: user.uid,
     name: user.displayName || user.email?.split('@')[0] || 'User', 
-    role: 'STUDENT' 
+    role: 'STUDENT' as const
   } : null);
 
   if (!userData) return null;
 
-  const isAdmin = userData.role === 'ADMIN';
+  const isAdmin = userData.role === 'PRIMARY_ADMIN' || userData.role === 'SUB_ADMIN';
+  const isPrimary = userData.role === 'PRIMARY_ADMIN';
 
   return (
     <DashboardLayout user={userData as User}>
@@ -72,30 +74,20 @@ export default function Dashboard() {
           <div>
             <h1 className="text-3xl font-bold text-primary">Welcome, {userData?.name}!</h1>
             <p className="text-muted-foreground mt-1">
-              {isAdmin ? "Administrator Console" : "School Community Portal"}
+              {userData.role.replace('_', ' ')} Console
             </p>
           </div>
           {isAdmin && (
             <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3">
-              <ShieldCheck size={14} />
-              Admin Access Active
+              {isPrimary ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
+              {userData.role.replace('_', ' ')} Access
             </Badge>
           )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard 
-            title="Total Students" 
-            value={studentsLoading ? "..." : (students?.length || 0).toString()} 
-            icon={<Users className="text-primary" />} 
-            trend="Live" 
-          />
-          <StatCard 
-            title="Linked Parents" 
-            value={parentsLoading ? "..." : (parents?.length || 0).toString()} 
-            icon={<Heart className="text-accent" />} 
-            trend="Live" 
-          />
+          <StatCard title="Total Students" value={studentsLoading ? "..." : (students?.length || 0).toString()} icon={<Users className="text-primary" />} trend="Live" />
+          <StatCard title="Linked Parents" value={parentsLoading ? "..." : (parents?.length || 0).toString()} icon={<Heart className="text-accent" />} trend="Live" />
           <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
           <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
         </div>
@@ -131,7 +123,7 @@ export default function Dashboard() {
                 <CardHeader>
                   <CardTitle className="text-lg">Administrative Actions</CardTitle>
                 </CardHeader>
-                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <Button variant="outline" className="h-20 flex flex-col gap-2" asChild>
                     <Link href="/students">
                       <Users size={20} />
@@ -144,6 +136,14 @@ export default function Dashboard() {
                       <span>Mark Attendance</span>
                     </Link>
                   </Button>
+                  {isPrimary && (
+                    <Button variant="outline" className="h-20 flex flex-col gap-2 border-accent/50 text-accent" asChild>
+                      <Link href="/admins">
+                        <ShieldAlert size={20} />
+                        <span>Manage Admins</span>
+                      </Link>
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -152,19 +152,23 @@ export default function Dashboard() {
           <div className="space-y-8">
             <Card className="border-none shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Today's Schedule</CardTitle>
-                <CardDescription>Academic Timetable</CardDescription>
+                <CardTitle className="text-lg">Academic Stats</CardTitle>
+                <CardDescription>School Performance Overview</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <ScheduleItem time="08:30" subject="Mathematics" room="Room 201" status="ongoing" />
-                  <ScheduleItem time="09:30" subject="Science" room="Lab 1" />
-                  <ScheduleItem time="10:30" subject="Recess" room="Cafeteria" variant="break" />
-                  <ScheduleItem time="11:00" subject="History" room="Room 105" />
+              <CardContent>
+                <div className="space-y-4">
+                   <div className="flex justify-between items-center text-sm">
+                     <span className="text-muted-foreground">Attendance (Avg)</span>
+                     <span className="font-bold">92%</span>
+                   </div>
+                   <div className="flex justify-between items-center text-sm">
+                     <span className="text-muted-foreground">Pending Tasks</span>
+                     <span className="font-bold">45</span>
+                   </div>
+                   <Button className="w-full mt-4" variant="secondary" asChild>
+                      <Link href="/academics">Full Reports</Link>
+                   </Button>
                 </div>
-                <Button variant="outline" className="w-full mt-2" size="sm" asChild>
-                  <Link href="/timetable">Full Timetable</Link>
-                </Button>
               </CardContent>
             </Card>
           </div>
@@ -188,22 +192,5 @@ function StatCard({ title, value, icon, trend }: { title: string, value: string,
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function ScheduleItem({ time, subject, room, status, variant }: { time: string, subject: string, room: string, status?: 'ongoing', variant?: 'break' }) {
-  return (
-    <div className={cn(
-      "flex items-center gap-3 p-3 rounded-md border",
-      status === 'ongoing' ? "border-primary bg-primary/5" : "border-border",
-      variant === 'break' ? "bg-muted/50 opacity-60" : ""
-    )}>
-      <div className="text-xs font-bold text-muted-foreground w-10">{time}</div>
-      <div className="flex-1">
-        <p className="text-sm font-semibold">{subject}</p>
-        <p className="text-[10px] text-muted-foreground uppercase">{room}</p>
-      </div>
-      {status === 'ongoing' && <Badge className="text-[9px] bg-primary animate-pulse">Live</Badge>}
-    </div>
   );
 }

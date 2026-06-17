@@ -39,7 +39,10 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow list: if isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
+      // Allow Primary Admin full control, allow Admins to manage student links for parents
+      allow update: if isPrimaryAdmin() || 
+                    (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentIds', 'role'])) ||
+                    (request.auth.uid == userId && request.resource.data.role == resource.data.role);
       allow delete: if isPrimaryAdmin();
     }
 

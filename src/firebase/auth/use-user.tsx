@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { useAuth } from '../provider';
 
 /**
  * Hook to manage and return the currently authenticated Firebase user.
- * Provides a mock user if Firebase is not configured (Development Fallback).
+ * Provides a mock user if Firebase is not configured (Demo/Development Mode).
  */
 export function useUser() {
   const auth = useAuth();
@@ -15,19 +14,27 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Development Fallback: If auth is unavailable, check if we've "logged in" via demo mode
+    // If auth is unavailable, check for a demo session
     if (!auth) {
-      const isDemoSession = typeof window !== 'undefined' && localStorage.getItem('scholarlite_demo_session') === 'true';
-      if (isDemoSession) {
-        setUser({
-          uid: 'dev-admin',
-          email: 'admin@scholarlite.edu',
-          displayName: 'ScholarLite Admin',
-          role: 'ADMIN' // Explicitly add role for mock user
-        } as any);
-      }
-      setLoading(false);
-      return;
+      const checkDemoSession = () => {
+        const isDemoSession = typeof window !== 'undefined' && localStorage.getItem('scholarlite_demo_session') === 'true';
+        if (isDemoSession) {
+          setUser({
+            uid: 'dev-admin',
+            email: 'admin@scholarlite.edu',
+            displayName: 'ScholarLite Admin',
+            role: 'ADMIN'
+          } as any);
+        } else {
+          setUser(null);
+        }
+        setLoading(false);
+      };
+
+      checkDemoSession();
+      // Listen for storage changes to handle "Demo Login" button clicks reactively
+      window.addEventListener('storage', checkDemoSession);
+      return () => window.removeEventListener('storage', checkDemoSession);
     }
 
     const unsubscribe = onAuthStateChanged(auth, (u) => {

@@ -6,14 +6,20 @@ import { getAuth, Auth } from 'firebase/auth';
 import { firebaseConfig } from './config';
 
 /**
- * Initializes Firebase with safe checks for configuration.
+ * Validates the Firebase configuration and initializes services.
+ * Returns null for services if the API key is missing to prevent runtime crashes.
  */
 export function initializeFirebase(): { 
   firebaseApp: FirebaseApp | null; 
   firestore: Firestore | null; 
   auth: Auth | null 
 } {
-  if (!firebaseConfig.apiKey || firebaseConfig.apiKey.trim() === '') {
+  const isConfigValid = firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
+
+  if (!isConfigValid) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('Firebase: Configuration missing or invalid API key. Falling back to Demo Mode.');
+    }
     return { firebaseApp: null, firestore: null, auth: null };
   }
 

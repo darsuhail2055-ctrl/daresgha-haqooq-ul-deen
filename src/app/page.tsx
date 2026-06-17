@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2 } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -28,7 +29,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) {
-      toast({ variant: "destructive", title: "Config Error", description: "Firebase is not configured." });
+      handleDemoLogin();
       return;
     }
     
@@ -47,6 +48,13 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoLogin = () => {
+    localStorage.setItem('scholarlite_demo_session', 'true');
+    // Trigger a storage event manually for the local window
+    window.dispatchEvent(new Event('storage'));
+    router.push('/dashboard');
+  };
+
   if (userLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -59,53 +67,73 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <div className="mb-8 flex flex-col items-center text-center space-y-2">
         <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center text-primary-foreground shadow-lg shadow-primary/20">
-          < GraduationCap size={40} />
+          <GraduationCap size={40} />
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight text-primary">ScholarLite</h1>
         <p className="text-muted-foreground max-w-xs">Secure, stable, and lightweight management for your school.</p>
       </div>
 
+      {!auth && (
+        <Alert className="max-w-md mb-6 border-amber-200 bg-amber-50">
+          <AlertCircle className="h-4 w-4 text-amber-600" />
+          <AlertTitle className="text-amber-800">Demo Mode Active</AlertTitle>
+          <AlertDescription className="text-amber-700">
+            Firebase is not configured. You can still use the app in demo mode.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Card className="w-full max-w-md border-none shadow-xl">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">Login</CardTitle>
-          <CardDescription className="text-center">Enter your credentials to access your dashboard</CardDescription>
+          <CardDescription className="text-center">
+            {auth ? 'Enter your credentials to access your dashboard' : 'Use Demo Mode to explore the application'}
+          </CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <UserCircle className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <input 
-                  id="email" 
-                  type="email" 
-                  placeholder="admin@scholarlite.edu" 
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required 
-                />
+            {auth ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <div className="relative">
+                    <UserCircle className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
+                    <input 
+                      id="email" 
+                      type="email" 
+                      placeholder="admin@scholarlite.edu" 
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required 
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
+                    <input 
+                      id="password" 
+                      type="password" 
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required 
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="py-4 text-center text-sm text-muted-foreground italic">
+                No setup required for Demo Mode. Just click below.
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                <input 
-                  id="password" 
-                  type="password" 
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required 
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-10"
-                />
-              </div>
-            </div>
+            )}
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button className="w-full font-semibold h-11" type="submit" disabled={loading}>
               {loading ? <Loader2 className="animate-spin mr-2" size={18} /> : null}
-              {loading ? "Authenticating..." : "Sign In"}
+              {auth ? (loading ? "Authenticating..." : "Sign In") : "Launch Demo Mode"}
             </Button>
             
             <div className="text-center text-xs text-muted-foreground">

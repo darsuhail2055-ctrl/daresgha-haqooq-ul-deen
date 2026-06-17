@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
 import { collection, query, limit, orderBy, doc } from 'firebase/firestore';
 import { User, Notice, Student, Parent } from '@/lib/types';
 
@@ -27,17 +26,22 @@ export default function Dashboard() {
     return doc(db, 'users', user.uid);
   }, [db, user]);
 
-  const { data: profileData } = useDoc<User>(profileDocRef);
+  const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
+  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  const isPrimary = profileData?.role === 'PRIMARY_ADMIN';
+  const isStaff = isAdmin || profileData?.role === 'TEACHER';
+
+  // Only query management collections if the user has the appropriate role
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !isStaff) return null;
     return collection(db, 'students');
-  }, [db, user]);
+  }, [db, isStaff]);
 
   const parentsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !isStaff) return null;
     return collection(db, 'parents');
-  }, [db, user]);
+  }, [db, isStaff]);
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -48,7 +52,7 @@ export default function Dashboard() {
   const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);
   const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
-  if (!mounted || userLoading) {
+  if (!mounted || userLoading || profileLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="animate-spin text-primary" size={40} />
@@ -59,13 +63,11 @@ export default function Dashboard() {
   const userData = profileData || (user ? { 
     id: user.uid,
     name: user.displayName || user.email?.split('@')[0] || 'User', 
-    role: 'STUDENT' as const
+    role: 'STUDENT' as const,
+    email: user.email || ''
   } : null);
 
   if (!userData) return null;
-
-  const isAdmin = userData.role === 'PRIMARY_ADMIN' || userData.role === 'SUB_ADMIN';
-  const isPrimary = userData.role === 'PRIMARY_ADMIN';
 
   return (
     <DashboardLayout user={userData as User}>
@@ -86,8 +88,8 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total Students" value={studentsLoading ? "..." : (students?.length || 0).toString()} icon={<Users className="text-primary" />} trend="Live" />
-          <StatCard title="Linked Parents" value={parentsLoading ? "..." : (parents?.length || 0).toString()} icon={<Heart className="text-accent" />} trend="Live" />
+          <StatCard title="Total Students" value={!isStaff ? "Restricted" : (studentsLoading ? "..." : (students?.length || 0).toString())} icon={<Users className="text-primary" />} trend="Live" />
+          <StatCard title="Linked Parents" value={!isStaff ? "Restricted" : (parentsLoading ? "..." : (parents?.length || 0).toString())} icon={<Heart className="text-accent" />} trend="Live" />
           <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
           <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
         </div>

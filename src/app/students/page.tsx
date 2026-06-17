@@ -7,7 +7,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2, BookOpen, Fingerprint } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2, BookOpen, Fingerprint, AlertCircle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -17,6 +17,7 @@ import { Student, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function StudentsPage() {
   const { user, loading: userLoading } = useUser();
@@ -41,16 +42,19 @@ export default function StudentsPage() {
     if (!db || !user) return null;
     return doc(db, 'users', user.uid);
   }, [db, user]);
-  const { data: profileData } = useDoc<User>(profileDocRef);
-
-  const studentsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
-    return collection(db, 'students');
-  }, [db, user]);
-
-  const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
+  const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  const isStaff = isAdmin || profileData?.role === 'TEACHER';
+
+  // Only list students if the user is staff. 
+  // Students and Parents will see a permission error if they try to list the whole collection.
+  const studentsQuery = useMemoFirebase(() => {
+    if (!db || !isStaff) return null;
+    return collection(db, 'students');
+  }, [db, isStaff]);
+
+  const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
 
   const handleOpenDialog = (student?: Student) => {
     if (!isAdmin) return;
@@ -99,7 +103,21 @@ export default function StudentsPage() {
     s.className?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  if (userLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" /></div>;
+  if (userLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" /></div>;
+
+  if (!isStaff) {
+    return (
+      <DashboardLayout user={profileData as User}>
+        <Alert variant="destructive" className="max-w-2xl mx-auto mt-10">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Access Restricted</AlertTitle>
+          <AlertDescription>
+            You do not have permission to view the full student registry.
+          </AlertDescription>
+        </Alert>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>

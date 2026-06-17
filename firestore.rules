@@ -11,43 +11,54 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
     }
 
     function isPrimaryAdmin() {
-      return isSignedIn() && getUserData().role == 'PRIMARY_ADMIN';
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'PRIMARY_ADMIN';
     }
 
     function isTeacher() {
-      return isSignedIn() && getUserData().role == 'TEACHER';
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'TEACHER';
+    }
+
+    function isStaff() {
+      return isAdmin() || isTeacher();
     }
 
     function isParentOf(studentId) {
-      let parentData = getUserData();
-      return parentData.role == 'PARENT' && studentId in parentData.studentIds;
+      let profile = getUserData();
+      return profile.role == 'PARENT' && studentId in profile.studentIds;
     }
 
     function isStudent(studentId) {
-      return getUserData().role == 'STUDENT' && request.auth.uid == studentId;
+      return request.auth.uid == studentId;
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow write: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == getUserData().role);
+      // Allow users to create their own profile
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      // Allow primary admin to manage all, or user to update their own non-role fields
+      allow update: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
+      allow delete: if isPrimaryAdmin();
     }
 
     match /students/{studentId} {
-      allow read: if isAdmin() || isTeacher() || isParentOf(studentId) || isStudent(studentId);
+      allow read: if isStaff() || isParentOf(studentId) || isStudent(studentId);
+      // Only staff can list all students
+      allow list: if isStaff();
       allow write: if isAdmin();
     }
 
     match /parents/{parentId} {
-      allow read: if isAdmin() || isTeacher() || request.auth.uid == parentId;
+      allow read: if isStaff() || request.auth.uid == parentId;
+      allow list: if isStaff();
       allow write: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isAdmin() || isTeacher() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
+      allow read: if isStaff() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
       allow write: if isAdmin();
     }
 

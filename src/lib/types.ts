@@ -9,6 +9,7 @@ export interface User {
   avatar?: string;
   phone?: string;
   subject?: string; // For Teachers
+  studentIds?: string[]; // For Parents
 }
 
 export interface Student {

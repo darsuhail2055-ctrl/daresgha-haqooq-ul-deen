@@ -28,7 +28,7 @@ service cloud.firestore {
 
     function isParentOf(studentId) {
       let profile = getUserData();
-      return profile.role == 'PARENT' && studentId in profile.studentIds;
+      return profile.role == 'PARENT' && (studentId in profile.studentIds);
     }
 
     function isStudent(studentId) {
@@ -37,16 +37,13 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      // Allow users to create their own profile
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Allow primary admin to manage all, or user to update their own non-role fields
       allow update: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
       allow delete: if isPrimaryAdmin();
     }
 
     match /students/{studentId} {
       allow read: if isStaff() || isParentOf(studentId) || isStudent(studentId);
-      // Only staff can list all students
       allow list: if isStaff();
       allow write: if isAdmin();
     }

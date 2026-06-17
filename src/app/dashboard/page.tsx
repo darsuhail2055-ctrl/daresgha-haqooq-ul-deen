@@ -1,21 +1,24 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, ShieldCheck, ShieldAlert, BookOpen, Clock, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
-import { collection, query, limit, orderBy, doc } from 'firebase/firestore';
-import { User, Notice, Student, Parent } from '@/lib/types';
+import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
+import { User, Notice, Student, Parent, AttendanceRecord } from '@/lib/types';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { format } from 'date-fns';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
   const db = useFirestore();
   const [mounted, setMounted] = useState(false);
+  const [activeChildId, setActiveChildId] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -31,8 +34,31 @@ export default function Dashboard() {
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
   const isPrimary = profileData?.role === 'PRIMARY_ADMIN';
   const isStaff = isAdmin || profileData?.role === 'TEACHER';
+  const isParent = profileData?.role === 'PARENT';
 
-  // Only query management collections if the user has the appropriate role
+  // Fetch children if parent
+  const childrenQuery = useMemoFirebase(() => {
+    if (!db || !isParent || !profileData?.studentIds?.length) return null;
+    return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
+  }, [db, isParent, profileData?.studentIds]);
+  const { data: children, loading: childrenLoading } = useCollection<Student>(childrenQuery);
+
+  useEffect(() => {
+    if (children && children.length > 0 && !activeChildId) {
+      setActiveChildId(children[0].id);
+    }
+  }, [children, activeChildId]);
+
+  const activeChild = useMemo(() => children?.find(c => c.id === activeChildId), [children, activeChildId]);
+
+  // Fetch data for selected child
+  const childAttendanceQuery = useMemoFirebase(() => {
+    if (!db || !activeChildId) return null;
+    return query(collection(db, 'attendance'), where('studentId', '==', activeChildId), limit(5));
+  }, [db, activeChildId]);
+  const { data: childAttendance } = useCollection<AttendanceRecord>(childAttendanceQuery);
+
+  // Management stats
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff) return null;
     return collection(db, 'students');
@@ -87,18 +113,91 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="Total Students" value={!isStaff ? "Restricted" : (studentsLoading ? "..." : (students?.length || 0).toString())} icon={<Users className="text-primary" />} trend="Live" />
-          <StatCard title="Linked Parents" value={!isStaff ? "Restricted" : (parentsLoading ? "..." : (parents?.length || 0).toString())} icon={<Heart className="text-accent" />} trend="Live" />
-          <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
-          <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
-        </div>
+        {isParent && children && children.length > 0 && (
+          <div className="space-y-6">
+            <div className="flex items-center gap-4 overflow-x-auto pb-2">
+              <span className="text-sm font-semibold text-muted-foreground whitespace-nowrap">Your Children:</span>
+              {children.map(child => (
+                <Button 
+                  key={child.id} 
+                  variant={activeChildId === child.id ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setActiveChildId(child.id)}
+                  className="rounded-full px-4"
+                >
+                  {child.name}
+                </Button>
+              ))}
+            </div>
+
+            {activeChild && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <Card className="md:col-span-2 border-none shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <ClipboardCheck size={20} className="text-primary" />
+                      Recent Attendance - {activeChild.name}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {childAttendance && childAttendance.length > 0 ? (
+                        childAttendance.map((record, i) => (
+                          <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                            <div className="flex items-center gap-3">
+                              <Calendar size={14} className="text-muted-foreground" />
+                              <span className="text-sm font-medium">{format(new Date(record.date), 'PPP')}</span>
+                            </div>
+                            <Badge className={
+                              record.status === 'Present' ? 'bg-green-600' : 
+                              record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600'
+                            }>
+                              {record.status}
+                            </Badge>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground italic">No attendance records found for this period.</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-none shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quick Access</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <Button variant="outline" className="w-full justify-start gap-3" asChild>
+                      <Link href="/academics"><GraduationCap size={16} /> Academics</Link>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start gap-3" asChild>
+                      <Link href="/homework"><BookOpen size={16} /> Homework</Link>
+                    </Button>
+                    <Button variant="outline" className="w-full justify-start gap-3" asChild>
+                      <Link href="/timetable"><Clock size={16} /> Schedule</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isParent && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard title="Total Students" value={!isStaff ? "Restricted" : (studentsLoading ? "..." : (students?.length || 0).toString())} icon={<Users className="text-primary" />} trend="Live" />
+            <StatCard title="Linked Parents" value={!isStaff ? "Restricted" : (parentsLoading ? "..." : (parents?.length || 0).toString())} icon={<Heart className="text-accent" />} trend="Live" />
+            <StatCard title="Total Staff" value="12" icon={<GraduationCap className="text-primary" />} trend="Current" />
+            <StatCard title="Active Notices" value={noticesLoading ? "..." : (notices?.length || 0).toString()} icon={<Calendar className="text-accent" />} trend="Latest" />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
             <Card className="border-none shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Recent Notices</CardTitle>
+                <CardTitle className="text-lg">School Announcements</CardTitle>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/notices" className="flex items-center gap-2">View all <ArrowRight size={14} /></Link>
                 </Button>
@@ -155,7 +254,7 @@ export default function Dashboard() {
             <Card className="border-none shadow-sm">
               <CardHeader>
                 <CardTitle className="text-lg">Academic Stats</CardTitle>
-                <CardDescription>School Performance Overview</CardDescription>
+                <CardDescription>Performance Summary</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
@@ -165,7 +264,7 @@ export default function Dashboard() {
                    </div>
                    <div className="flex justify-between items-center text-sm">
                      <span className="text-muted-foreground">Pending Tasks</span>
-                     <span className="font-bold">45</span>
+                     <span className="font-bold">4</span>
                    </div>
                    <Button className="w-full mt-4" variant="secondary" asChild>
                       <Link href="/academics">Full Reports</Link>

@@ -29,7 +29,7 @@ export default function Dashboard() {
   const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
-    // Only query once we have a user to avoid permission errors
+    // Sync: Wait for user auth to resolve to prevent early permission errors
     if (!db || !user) return null;
     return collection(db, 'students');
   }, [db, user]);
@@ -48,7 +48,7 @@ export default function Dashboard() {
   const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);
   const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
-  if (!mounted || userLoading || profileLoading) {
+  if (!mounted || userLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="animate-spin text-primary" size={40} />
@@ -56,7 +56,7 @@ export default function Dashboard() {
     );
   }
 
-  // Use profile data if available, fallback to user object
+  // Fallback profile if Firestore doc isn't ready yet
   const userData = profileData || (user ? { 
     id: user.uid,
     name: user.displayName || user.email?.split('@')[0] || 'User', 

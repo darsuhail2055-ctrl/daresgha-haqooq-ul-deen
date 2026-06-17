@@ -6,10 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Helper to get user data safely (checks if doc exists to avoid runtime errors)
+    // Helper to get user data safely
     function getUserData() {
-      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(userPath) ? get(userPath).data : null;
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data : null;
     }
 
     // Helper to check roles
@@ -18,41 +18,41 @@ service cloud.firestore {
       return isSignedIn() && data != null && data.role in roles;
     }
 
-    // USER PROFILES: Users manage their own, admins manage all
+    // USER PROFILES
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn() && request.auth.uid == userId;
       allow delete: if hasRole(['ADMIN']);
     }
 
-    // STUDENTS: Authenticated users can list/get, Staff can manage
+    // STUDENTS
     match /students/{studentId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
+      allow read: if isSignedIn();
+      allow write: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // PARENTS: Authenticated users can list/get, Staff can manage
+    // PARENTS
     match /parents/{parentId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
+      allow read: if isSignedIn();
+      allow write: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // ATTENDANCE: Authenticated users can list/get, Staff can manage
+    // ATTENDANCE
     match /attendance/{recordId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
+      allow read: if isSignedIn();
+      allow write: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // NOTICES: Authenticated users can list/get, Staff can manage
+    // NOTICES
     match /notices/{noticeId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
+      allow read: if isSignedIn();
+      allow write: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // SUPPORT MESSAGES: Public creation, Admin management
+    // SUPPORT MESSAGES
     match /support_messages/{messageId} {
       allow create: if true;
-      allow get, list, update, delete: if hasRole(['ADMIN']);
+      allow read, update, delete: if hasRole(['ADMIN']);
     }
   }
 }

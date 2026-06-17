@@ -19,25 +19,25 @@ export function FirebaseErrorListener() {
       const auth = typeof window !== 'undefined' ? getAuth() : null;
       const currentUser = auth?.currentUser;
       const uid = currentUser?.uid || 'UNAUTHENTICATED';
-      const email = currentUser?.email || 'N/A';
-
+      
       // Detailed logging for debugging
-      console.group('🛡️ FIREBASE PERMISSION DENIED');
-      console.error('Operation:', error.context.operation);
-      console.error('Path:', error.context.path);
-      console.error('User UID:', uid);
-      console.error('User Email:', email);
-      console.error('Auth Status:', currentUser ? 'Authenticated' : 'Unauthenticated');
-      if (error.context.requestResourceData) {
-        console.error('Payload:', error.context.requestResourceData);
+      if (process.env.NODE_ENV === 'development') {
+        console.group('🛡️ FIREBASE PERMISSION DENIED');
+        console.error('Operation:', error.context.operation);
+        console.error('Path:', error.context.path);
+        console.error('User UID:', uid);
+        console.error('Auth Status:', currentUser ? 'Authenticated' : 'Unauthenticated');
+        if (error.context.requestResourceData) {
+          console.error('Payload:', error.context.requestResourceData);
+        }
+        console.groupEnd();
       }
-      console.groupEnd();
 
       // Surface a clean error to the user via a toast.
       toast({
         variant: 'destructive',
         title: 'Access Denied',
-        description: `Permission denied: ${error.context.operation} at ${error.context.path}. (User: ${uid})`,
+        description: `Permission denied for ${error.context.operation} at ${error.context.path}.`,
       });
     };
 

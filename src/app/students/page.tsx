@@ -35,8 +35,8 @@ export default function StudentsPage() {
     section: '',
   });
 
+  // SYNCHRONIZATION: Only initiate query when auth is resolved and db is available
   const studentsQuery = useMemoFirebase(() => {
-    // CRITICAL: Ensure we only initiate query when both db and user are fully loaded
     if (!db || !user) return null;
     return collection(db, 'students');
   }, [db, user]);

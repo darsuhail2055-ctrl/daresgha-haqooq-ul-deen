@@ -9,6 +9,10 @@ import {
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
 
+/**
+ * Custom hook to subscribe to a Firestore collection or query.
+ * Automatically emits diagnostic errors if permissions are denied.
+ */
 export function useCollection<T = DocumentData>(query: Query<T> | null) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,11 +38,12 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setError(null);
       },
       async (err) => {
-        // Attempt to extract the path for logging
+        // Extract the path for diagnostic logging
         let path = 'unknown';
         try {
-          // Internal Firebase Query object sometimes exposes path
-          path = (query as any)._query?.path?.toString() || 'collection';
+          // Attempt to extract path from internal query object
+          const q = query as any;
+          path = q.path || q._query?.path?.toString() || 'collection';
         } catch (e) {}
 
         const permissionError = new FirestorePermissionError({

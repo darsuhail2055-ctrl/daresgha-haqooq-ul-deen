@@ -18,7 +18,6 @@ import { Student, AttendanceRecord, User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function AttendancePage() {
   const { user, loading: userLoading } = useUser();
@@ -37,6 +36,7 @@ export default function AttendancePage() {
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
   const isStaff = isAdmin || profileData?.role === 'TEACHER';
   const isParent = profileData?.role === 'PARENT';
+  const isStudent = profileData?.role === 'STUDENT';
 
   // Only fetch relevant students based on role
   const studentsQuery = useMemoFirebase(() => {
@@ -45,17 +45,34 @@ export default function AttendancePage() {
     if (isParent && profileData.studentIds?.length) {
       return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
     }
+    if (isStudent && user) {
+      return query(collection(db, 'students'), where('id', '==', user.uid));
+    }
     return null;
-  }, [db, profileData, isStaff, isParent]);
+  }, [db, profileData, isStaff, isParent, isStudent, user]);
   
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
+  
+  // Records query must be filtered by studentId for Parents/Students to avoid permission errors
   const recordsQuery = useMemoFirebase(() => {
-    if (!db || !profileData) return null;
-    // Both staff and parents/students can list records, but security rules filter by studentId for non-staff
-    return query(collection(db, 'attendance'), where('date', '==', dateString));
-  }, [db, profileData, dateString]);
+    if (!db || !profileData || !user) return null;
+    
+    const baseQuery = query(collection(db, 'attendance'), where('date', '==', dateString));
+    
+    if (isStaff) return baseQuery;
+    
+    if (isParent && profileData.studentIds?.length) {
+      return query(baseQuery, where('studentId', 'in', profileData.studentIds));
+    }
+    
+    if (isStudent) {
+      return query(baseQuery, where('studentId', '==', user.uid));
+    }
+    
+    return null;
+  }, [db, profileData, dateString, isStaff, isParent, isStudent, user]);
   
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 

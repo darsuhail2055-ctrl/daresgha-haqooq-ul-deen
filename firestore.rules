@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -27,6 +28,11 @@ service cloud.firestore {
       return hasRole('PARENT');
     }
 
+    function isStaff() {
+      let role = getUserData().get('role', '');
+      return isSignedIn() && (role == 'PRIMARY_ADMIN' || role == 'SUB_ADMIN' || role == 'TEACHER');
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.auth.uid == userId;
@@ -35,24 +41,24 @@ service cloud.firestore {
     }
 
     match /students/{studentId} {
-      allow read: if isAdmin() || isTeacher() || 
+      allow read: if isStaff() || 
                     (isParent() && studentId in getUserData().get('studentIds', [])) || 
                     (isSignedIn() && request.auth.uid == studentId);
       
       // Broad listing is only for staff. Parents/Students must use filtered queries matching 'read' rules.
-      allow list: if isAdmin() || isTeacher() || isParent(); 
+      allow list: if isStaff() || isParent() || (isSignedIn() && request.auth.uid == studentId); 
       
       allow create, update, delete: if isAdmin();
     }
 
     match /parents/{parentId} {
-      allow read: if isAdmin() || isTeacher() || request.auth.uid == parentId;
-      allow list: if isAdmin() || isTeacher();
+      allow read: if isStaff() || request.auth.uid == parentId;
+      allow list: if isStaff();
       allow write: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isAdmin() || isTeacher() || 
+      allow read: if isStaff() || 
                     (isParent() && resource.data.studentId in getUserData().get('studentIds', [])) ||
                     (isSignedIn() && request.auth.uid == resource.data.studentId);
       
@@ -62,7 +68,7 @@ service cloud.firestore {
 
     match /notices/{noticeId} {
       allow read, list: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAdmin() || hasRole('SUB_ADMIN');
     }
 
     match /support_messages/{messageId} {

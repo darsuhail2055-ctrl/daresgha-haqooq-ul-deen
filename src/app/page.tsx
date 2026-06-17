@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare, KeyRound, UserPlus } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare, KeyRound } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, sendPasswordResetEmail, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
@@ -88,6 +88,7 @@ export default function LoginPage() {
       if (error.code === 'auth/invalid-email') message = "The email address is invalid.";
       if (error.code === 'auth/email-already-in-use') message = "This email is already registered.";
       if (error.code === 'auth/weak-password') message = "Password should be at least 6 characters.";
+      if (error.code === 'auth/invalid-credential') message = "Invalid credentials. Please check your email and password.";
       
       toast({
         variant: "destructive",
@@ -250,7 +251,7 @@ export default function LoginPage() {
                         className="pl-10 h-11"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        required 
+                        required={mode === 'signup'} 
                       />
                     </div>
                   </div>
@@ -342,7 +343,9 @@ export default function LoginPage() {
                         {resetLoading && <Loader2 className="animate-spin mr-2" size={18} />}
                         Send Reset Link
                       </Button>
-                      <Button type="button" variant="ghost" onClick={() => setIsResetOpen(false)} className="w-full">Cancel</Button>
+                      <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => setIsResetOpen(false)} className="w-full">Cancel</Button>
+                      </DialogFooter>
                     </form>
                   </DialogContent>
                 </Dialog>
@@ -401,7 +404,9 @@ export default function LoginPage() {
                           {supportLoading && <Loader2 className="animate-spin mr-2" size={18} />}
                           Send Request
                         </Button>
-                        <Button type="button" variant="ghost" onClick={() => setIsContactOpen(false)} className="w-full">Cancel</Button>
+                        <DialogFooter>
+                          <Button type="button" variant="ghost" onClick={() => setIsContactOpen(false)} className="w-full">Cancel</Button>
+                        </DialogFooter>
                       </div>
                     </form>
                   </DialogContent>

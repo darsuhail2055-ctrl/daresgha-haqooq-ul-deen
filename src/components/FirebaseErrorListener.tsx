@@ -10,12 +10,22 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handlePermissionError = (error: FirestorePermissionError) => {
-      // Surface the error to the user via a toast.
-      // The Next.js development overlay will also catch the error if thrown centrally.
+      // Detailed logging for developers
+      if (process.env.NODE_ENV === 'development') {
+        console.group('🔥 Firestore Permission Denied');
+        console.error('Operation:', error.context.operation);
+        console.error('Path:', error.context.path);
+        if (error.context.requestResourceData) {
+          console.error('Payload:', error.context.requestResourceData);
+        }
+        console.groupEnd();
+      }
+
+      // Surface a clean error to the user via a toast.
       toast({
         variant: 'destructive',
-        title: 'Permission Denied',
-        description: `Operation ${error.context.operation} failed at ${error.context.path}. Check your security rules.`,
+        title: 'Access Denied',
+        description: `You don't have permission to ${error.context.operation} at this location.`,
       });
     };
 

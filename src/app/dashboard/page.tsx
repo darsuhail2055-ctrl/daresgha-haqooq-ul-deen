@@ -29,6 +29,7 @@ export default function Dashboard() {
   const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
 
   const studentsQuery = useMemoFirebase(() => {
+    // Only query once we have a user to avoid permission errors
     if (!db || !user) return null;
     return collection(db, 'students');
   }, [db, user]);
@@ -55,10 +56,14 @@ export default function Dashboard() {
     );
   }
 
+  // Use profile data if available, fallback to user object
   const userData = profileData || (user ? { 
-    name: user.displayName || user.email?.split('@')[0], 
+    id: user.uid,
+    name: user.displayName || user.email?.split('@')[0] || 'User', 
     role: 'ADMIN' 
-  } : { name: 'User', role: 'ADMIN' });
+  } : null);
+
+  if (!userData) return null;
 
   return (
     <DashboardLayout user={userData as User}>

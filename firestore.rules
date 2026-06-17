@@ -1,51 +1,57 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Helper to check if the user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     // Helper to get user data from the users collection
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     // Helper to check if the user has one of the required roles
+    // Falls back to false if the user document doesn't exist
     function hasRole(roles) {
-      return request.auth != null && getUserData().role in roles;
+      let data = getUserData();
+      return isSignedIn() && data != null && data.role in roles;
     }
 
-    // Support messages can be created by anyone (login help)
+    // User profiles: Anyone signed in can read (for identification), owner can update
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if hasRole(['ADMIN']);
+    }
+
+    // Support messages: Anyone can create (contact form), only admins can manage
     match /support_messages/{messageId} {
       allow create: if true;
       allow get, list, update, delete: if hasRole(['ADMIN']);
     }
 
-    // User profiles: Users can read/write their own, admins can read all
-    match /users/{userId} {
-      allow get: if request.auth != null;
-      allow list: if hasRole(['ADMIN']);
-      allow create, update: if request.auth != null && request.auth.uid == userId;
-      allow delete: if hasRole(['ADMIN']);
-    }
-
-    // Students registry: Read by all authenticated users, write by staff
+    // Students registry: Authenticated users can read, staff can write
     match /students/{studentId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Parents management: Read by all authenticated users, write by staff
+    // Parents management: Authenticated users can read, staff can write
     match /parents/{parentId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Attendance records: Read by all authenticated users, write by staff
+    // Attendance records: Authenticated users can read, staff can write
     match /attendance/{recordId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Notice board: Read by all authenticated users, write by staff
+    // Notice board: Authenticated users can read, staff can write
     match /notices/{noticeId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
   }

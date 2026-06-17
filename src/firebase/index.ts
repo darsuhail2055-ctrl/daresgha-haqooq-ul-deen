@@ -1,3 +1,4 @@
+
 'use client';
 
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
@@ -14,11 +15,12 @@ export function initializeFirebase(): {
   firestore: Firestore | null; 
   auth: Auth | null 
 } {
-  const isConfigValid = firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
+  // Enhanced validation: ensure apiKey is present and looks valid
+  const isConfigValid = !!(firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10 && firebaseConfig.projectId);
 
   if (!isConfigValid) {
     if (process.env.NODE_ENV === 'development') {
-      console.warn('Firebase: Configuration missing or invalid API key. Falling back to Demo Mode.');
+      console.warn('Firebase: Configuration missing or invalid. Application is running in Demo Fallback Mode.');
     }
     return { firebaseApp: null, firestore: null, auth: null };
   }

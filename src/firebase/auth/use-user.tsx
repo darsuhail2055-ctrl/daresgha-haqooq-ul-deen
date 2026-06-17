@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -31,14 +32,22 @@ export function useUser() {
         setLoading(false);
       };
 
-      checkDemoSession();
+      // Delay slightly to feel natural and ensure providers are ready
+      const timeout = setTimeout(checkDemoSession, 100);
+      
       // Listen for storage changes to handle "Demo Login" button clicks reactively
       window.addEventListener('storage', checkDemoSession);
-      return () => window.removeEventListener('storage', checkDemoSession);
+      return () => {
+        clearTimeout(timeout);
+        window.removeEventListener('storage', checkDemoSession);
+      };
     }
 
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       setUser(u);
+      setLoading(false);
+    }, (error) => {
+      console.error("Auth state change error:", error);
       setLoading(false);
     });
 

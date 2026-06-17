@@ -21,7 +21,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   // Fetch recent notices to update the notification badge
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
+    return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
   }, [db, user]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
@@ -35,19 +35,22 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
       <main className="flex-1 md:ml-64 flex flex-col pb-20 md:pb-0">
         <header className="sticky top-0 z-40 bg-card/80 backdrop-blur-md border-b border-border h-16 flex items-center justify-between px-4 md:px-8">
           <div className="flex-1 max-w-md hidden sm:block">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
-              <Input placeholder="Search system..." className="pl-10 bg-muted/50 border-none h-9 focus-visible:ring-1" />
+            <div className="relative group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
+              <Input 
+                placeholder="Quick search..." 
+                className="pl-10 bg-muted/40 border-border/50 h-10 focus-visible:ring-1 focus-visible:bg-muted/80 transition-all rounded-xl" 
+              />
             </div>
           </div>
           
           <div className="flex items-center gap-2 md:gap-4">
             <Link href="/notices">
-              <Button variant="ghost" size="icon" className="relative hover:bg-primary/10 transition-colors">
+              <Button variant="ghost" size="icon" className="relative hover:bg-primary/10 transition-all rounded-xl h-10 w-10">
                 <Bell size={20} className="text-muted-foreground" />
                 {notificationCount > 0 && (
-                  <span className="absolute top-2 right-2 w-4 h-4 bg-accent text-[9px] text-white rounded-full border-2 border-card flex items-center justify-center font-bold">
-                    {notificationCount}
+                  <span className="absolute top-1 right-1 w-5 h-5 bg-accent text-[9px] text-white rounded-full border-2 border-card flex items-center justify-center font-black animate-in fade-in zoom-in">
+                    {notificationCount > 9 ? '9+' : notificationCount}
                   </span>
                 )}
               </Button>
@@ -55,14 +58,14 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
             
             <div className="h-8 w-px bg-border mx-2 hidden sm:block"></div>
             
-            <Link href="/profile" className="flex items-center gap-3 hover:bg-muted/50 p-1.5 rounded-lg transition-all">
+            <Link href="/profile" className="flex items-center gap-3 hover:bg-muted/50 p-1.5 rounded-xl transition-all border border-transparent hover:border-border/50">
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold leading-none">{user.name || 'User'}</p>
-                <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-tighter font-semibold">
+                <p className="text-sm font-black leading-none">{user.name || 'User'}</p>
+                <p className="text-[9px] text-muted-foreground mt-1 uppercase tracking-tighter font-bold">
                   {user.role?.replace('_', ' ')}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20 shadow-sm">
                 {user.avatar ? (
                   <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
                 ) : (
@@ -73,7 +76,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
           </div>
         </header>
 
-        <div className="p-4 md:p-8 flex-1 animate-in fade-in duration-300">
+        <div className="p-4 md:p-8 flex-1 animate-in fade-in duration-500 slide-in-from-bottom-2">
           {children}
         </div>
       </main>

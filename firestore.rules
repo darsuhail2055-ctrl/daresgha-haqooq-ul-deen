@@ -37,6 +37,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isSignedIn();
+      allow list: if isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isPrimaryAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
       allow delete: if isPrimaryAdmin();
@@ -56,11 +57,13 @@ service cloud.firestore {
 
     match /attendance/{recordId} {
       allow read: if isStaff() || isParentOf(resource.data.studentId) || isStudent(resource.data.studentId);
-      allow write: if isAdmin();
+      allow list: if isStaff();
+      allow write: if isStaff();
     }
 
     match /notices/{noticeId} {
       allow read: if isSignedIn();
+      allow list: if isSignedIn();
       allow write: if isAdmin();
     }
 

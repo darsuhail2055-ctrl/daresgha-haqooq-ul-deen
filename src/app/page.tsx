@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { GraduationCap, ShieldCheck, UserCircle, Loader2, AlertCircle, Mail, MessageSquare, KeyRound } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, sendPasswordResetEmail, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -16,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
@@ -59,7 +62,21 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (mode === 'login') {
-        await signInWithEmailAndPassword(auth, email, password);
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const firebaseUser = userCredential.user;
+        
+        // Primary Admin check on login to ensure role persistence
+        if (db && firebaseUser.email === PRIMARY_ADMIN_EMAIL) {
+          const userDocRef = doc(db, 'users', firebaseUser.uid);
+          const userData = {
+            id: firebaseUser.uid,
+            name: name || firebaseUser.displayName || 'Suhail Admin',
+            email: firebaseUser.email,
+            role: 'ADMIN',
+          };
+          setDoc(userDocRef, userData, { merge: true });
+        }
+        
         toast({ title: "Welcome back!", description: "Successfully signed in." });
       } else {
         if (!name) {
@@ -76,10 +93,9 @@ export default function LoginPage() {
             id: firebaseUser.uid,
             name: name,
             email: email,
-            role: 'ADMIN',
+            role: email === PRIMARY_ADMIN_EMAIL ? 'ADMIN' : 'STUDENT',
           };
           
-          // Non-blocking write for the user profile
           setDoc(userDocRef, userData)
             .catch(async (err) => {
               const permissionError = new FirestorePermissionError({
@@ -251,7 +267,7 @@ export default function LoginPage() {
             {mode === 'login' ? 'Login' : 'Create Account'}
           </CardTitle>
           <CardDescription className="text-center">
-            {mode === 'login' ? 'Access your administrative dashboard' : 'Register a new administrator account'}
+            {mode === 'login' ? 'Access your administrative dashboard' : 'Register your profile'}
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleAuth}>

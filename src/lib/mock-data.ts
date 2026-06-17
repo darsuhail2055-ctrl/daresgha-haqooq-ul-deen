@@ -2,9 +2,9 @@
 import { User, Student, Parent, Notice, Homework } from './types';
 
 export const currentUser: User = {
-  id: 'dev-admin',
-  name: 'ScholarLite Admin',
-  email: 'admin@scholarlite.edu',
+  id: 'primary-admin-uid',
+  name: 'Suhail Admin',
+  email: 'darsuhail2055@gmail.com',
   role: 'ADMIN',
   avatar: 'https://picsum.photos/seed/admin/150/150'
 };

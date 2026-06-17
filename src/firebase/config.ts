@@ -1,6 +1,6 @@
 /**
  * Firebase configuration using environment variables.
- * Defaults to empty strings to prevent initialization crashes.
+ * These values are loaded from the project's environment settings.
  */
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',

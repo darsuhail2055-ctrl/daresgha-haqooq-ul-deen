@@ -82,6 +82,7 @@ export default function LoginPage() {
       }
       router.push('/dashboard');
     } catch (error: any) {
+      console.error("Auth error:", error);
       let message = "An error occurred. Please try again.";
       if (error.code === 'auth/user-not-found') message = "No account found with this email.";
       if (error.code === 'auth/wrong-password') message = "Incorrect password.";

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
@@ -8,15 +7,15 @@ import { firebaseConfig } from './config';
 
 /**
  * Validates the Firebase configuration and initializes services.
- * Returns null for services if the API key is missing to prevent runtime crashes.
+ * Returns null for services if the configuration is incomplete to prevent runtime crashes.
  */
 export function initializeFirebase(): { 
   firebaseApp: FirebaseApp | null; 
   firestore: Firestore | null; 
   auth: Auth | null 
 } {
-  // Enhanced validation: ensure apiKey is present and looks valid
-  const isConfigValid = !!(firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10 && firebaseConfig.projectId);
+  // Check if minimal required configuration is present
+  const isConfigValid = !!(firebaseConfig.apiKey && firebaseConfig.projectId);
 
   if (!isConfigValid) {
     if (process.env.NODE_ENV === 'development') {

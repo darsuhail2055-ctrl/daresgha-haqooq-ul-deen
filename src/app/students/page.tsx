@@ -36,6 +36,7 @@ export default function StudentsPage() {
   });
 
   const studentsQuery = useMemoFirebase(() => {
+    // CRITICAL: Ensure we only initiate query when both db and user are fully loaded
     if (!db || !user) return null;
     return collection(db, 'students');
   }, [db, user]);
@@ -85,7 +86,7 @@ export default function StudentsPage() {
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
-        toast({ title: editingStudent ? "Student Updated" : "Student Added", description: `${formData.name} has been saved permanently.` });
+        toast({ title: editingStudent ? "Student Updated" : "Student Added", description: `${formData.name} has been saved.` });
         setIsDialogOpen(false);
       })
       .catch(async (err) => {
@@ -101,11 +102,11 @@ export default function StudentsPage() {
 
   const handleDelete = (id: string) => {
     if (!db) return;
-    if (!confirm("Are you sure you want to delete this student record? This action cannot be undone.")) return;
+    if (!confirm("Are you sure you want to delete this student record?")) return;
     const docRef = doc(db, 'students', id);
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: "Student Deleted", description: "The record has been permanently removed from the database." });
+        toast({ title: "Student Deleted", description: "The record has been permanently removed." });
       })
       .catch(async (err) => {
         const permissionError = new FirestorePermissionError({
@@ -145,7 +146,7 @@ export default function StudentsPage() {
             <div className="relative max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
-                placeholder="Search by name or roll number..." 
+                placeholder="Search students..." 
                 className="pl-10 h-10" 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -182,19 +183,16 @@ export default function StudentsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit Details</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete Record</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(student)}><Edit2 size={14} /> Edit</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 text-destructive" onClick={() => handleDelete(student.id)}><Trash2 size={14} /> Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
                       
                       <div className="mt-6 pt-6 border-t border-border flex items-center justify-between">
-                        <div className="space-y-1">
-                          <p className="text-[10px] text-muted-foreground uppercase font-bold">Email</p>
-                          <p className="text-xs font-medium truncate max-w-[120px]">{student.email || 'N/A'}</p>
-                        </div>
-                        <Button variant="secondary" size="sm" className="h-8 text-xs font-semibold" asChild>
-                           <Link href="/academics">View Stats</Link>
+                        <p className="text-xs font-medium text-muted-foreground truncate max-w-[150px]">{student.email || 'No email'}</p>
+                        <Button variant="secondary" size="sm" className="h-8 text-xs" asChild>
+                           <Link href="/academics">Stats</Link>
                         </Button>
                       </div>
                     </CardContent>
@@ -203,7 +201,7 @@ export default function StudentsPage() {
               </div>
             ) : (
               <div className="text-center py-12 text-muted-foreground">
-                {searchTerm ? "No students found matching your search." : "No student records found. Add your first student to get started."}
+                {searchTerm ? "No students found matching your search." : "No student records found."}
               </div>
             )}
           </CardContent>

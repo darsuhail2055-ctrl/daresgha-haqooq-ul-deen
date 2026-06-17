@@ -6,50 +6,50 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Helper to get user data from the users collection
+    // Helper to get user data safely
     function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(userPath) ? get(userPath).data : null;
     }
 
-    // Helper to check if the user has one of the required roles
-    // Falls back to false if the user document doesn't exist
+    // Helper to check roles
     function hasRole(roles) {
       let data = getUserData();
       return isSignedIn() && data != null && data.role in roles;
     }
 
-    // User profiles: Anyone signed in can read (for identification), owner can update
+    // User profiles: Users can manage their own, admins can manage all
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn() && request.auth.uid == userId;
       allow delete: if hasRole(['ADMIN']);
     }
 
-    // Support messages: Anyone can create (contact form), only admins can manage
+    // Support messages: Public creation, Admin management
     match /support_messages/{messageId} {
       allow create: if true;
       allow get, list, update, delete: if hasRole(['ADMIN']);
     }
 
-    // Students registry: Authenticated users can read, staff can write
+    // Students collection: Authenticated read, Staff management
     match /students/{studentId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Parents management: Authenticated users can read, staff can write
+    // Parents collection: Authenticated read, Staff management
     match /parents/{parentId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Attendance records: Authenticated users can read, staff can write
+    // Attendance records: Authenticated read, Staff management
     match /attendance/{recordId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);
     }
 
-    // Notice board: Authenticated users can read, staff can write
+    // Notices board: Authenticated read, Staff management
     match /notices/{noticeId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if hasRole(['ADMIN', 'TEACHER']);

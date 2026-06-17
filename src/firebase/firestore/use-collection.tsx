@@ -17,6 +17,7 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
   useEffect(() => {
     if (!query) {
       setLoading(false);
+      setData(null);
       return;
     }
 
@@ -30,12 +31,21 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         })) as T[];
         setData(items);
         setLoading(false);
+        setError(null);
       },
       async (err) => {
+        // Attempt to extract the path for logging
+        let path = 'unknown';
+        try {
+          // Internal Firebase Query object sometimes exposes path
+          path = (query as any)._query?.path?.toString() || 'collection';
+        } catch (e) {}
+
         const permissionError = new FirestorePermissionError({
-          path: (query as any)._query?.path?.toString() || 'collection',
+          path,
           operation: 'list',
         });
+        
         errorEmitter.emit('permission-error', permissionError);
         setError(err);
         setLoading(false);

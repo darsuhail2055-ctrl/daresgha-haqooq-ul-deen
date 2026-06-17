@@ -17,10 +17,7 @@ import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
 import { User, Notice, Student, Parent, AttendanceRecord } from '@/lib/types';
 import { format } from 'date-fns';
-import { 
-  Bar, BarChart, CartesianGrid, XAxis, Tooltip as RechartsTooltip, Legend, PieChart, Pie, Cell, YAxis
-} from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { ChartConfig } from '@/components/ui/chart';
 
 const studentGrowthConfig = {
   students: {
@@ -89,9 +86,15 @@ export default function Dashboard() {
 
   const studentSelfAttendanceQuery = useMemoFirebase(() => {
     if (!db || !isStudent || !user) return null;
-    return query(collection(db, 'attendance'), where('studentId', '==', user.uid), limit(10));
+    return query(collection(db, 'attendance'), where('studentId', '==', user.uid), orderBy('date', 'desc'), limit(10));
   }, [db, isStudent, user]);
   const { data: studentSelfAttendance } = useCollection<AttendanceRecord>(studentSelfAttendanceQuery);
+
+  const childAttendanceQuery = useMemoFirebase(() => {
+    if (!db || !isParent || !activeChildId) return null;
+    return query(collection(db, 'attendance'), where('studentId', '==', activeChildId), orderBy('date', 'desc'), limit(10));
+  }, [db, isParent, activeChildId]);
+  const { data: childAttendance } = useCollection<AttendanceRecord>(childAttendanceQuery);
 
   useEffect(() => {
     if (children && children.length > 0 && !activeChildId) {
@@ -107,6 +110,8 @@ export default function Dashboard() {
       totalNotices: notices?.length || 0,
     };
   }, [mounted, students, notices]);
+
+  const attendanceToDisplay = isStudent ? studentSelfAttendance : childAttendance;
 
   if (!mounted || userLoading || profileLoading) {
     return (
@@ -158,21 +163,26 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {(isStudent ? studentSelfAttendance : []).map((record, i) => (
+                  {(attendanceToDisplay || []).map((record, i) => (
                     <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border">
                       <div className="flex items-center gap-4">
                         <Calendar size={16} className="text-muted-foreground" />
                         <div>
-                          <p className="text-sm font-bold">{format(new Date(record.date), 'MMMM d, yyyy')}</p>
+                          <p className="text-sm font-bold">
+                            {record.date ? format(new Date(record.date), 'MMMM d, yyyy') : 'N/A'}
+                          </p>
                           <p className="text-[10px] text-muted-foreground">{record.time}</p>
                         </div>
                       </div>
-                      <Badge className={record.status === 'Present' ? 'bg-green-600' : record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600'}>
+                      <Badge className={
+                        record.status === 'Present' ? 'bg-green-600' : 
+                        record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600'
+                      }>
                         {record.status}
                       </Badge>
                     </div>
                   ))}
-                  {((isStudent && (!studentSelfAttendance || studentSelfAttendance.length === 0)) || (isParent && !activeChildId)) && (
+                  {((!attendanceToDisplay || attendanceToDisplay.length === 0)) && (
                     <div className="py-8 text-center text-muted-foreground italic">No attendance records found.</div>
                   )}
                 </div>

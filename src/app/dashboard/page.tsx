@@ -1,15 +1,16 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { collection, query, limit, orderBy } from 'firebase/firestore';
+import { collection, query, limit, orderBy, doc } from 'firebase/firestore';
 import { User, Notice, Student, Parent } from '@/lib/types';
 
 export default function Dashboard() {
@@ -21,6 +22,13 @@ export default function Dashboard() {
     setMounted(true);
   }, []);
 
+  const profileDocRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profileData, loading: profileLoading } = useDoc<any>(profileDocRef);
+
   const studentsQuery = useMemoFirebase(() => db ? collection(db, 'students') : null, [db]);
   const parentsQuery = useMemoFirebase(() => db ? collection(db, 'parents') : null, [db]);
   const noticesQuery = useMemoFirebase(() => db ? query(collection(db, 'notices'), orderBy('date', 'desc'), limit(3)) : null, [db]);
@@ -29,7 +37,7 @@ export default function Dashboard() {
   const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);
   const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
-  if (!mounted || userLoading) {
+  if (!mounted || userLoading || profileLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <Loader2 className="animate-spin text-primary" size={40} />
@@ -37,13 +45,16 @@ export default function Dashboard() {
     );
   }
 
-  const userData = user as unknown as User;
+  const userData = profileData || (user ? { 
+    name: user.displayName || user.email?.split('@')[0], 
+    role: 'ADMIN' 
+  } : { name: 'User', role: 'ADMIN' });
 
   return (
-    <DashboardLayout user={userData || { name: 'User', role: 'ADMIN' }}>
+    <DashboardLayout user={userData as User}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name || userData?.email?.split('@')[0] || 'User'}!</h1>
+          <h1 className="text-3xl font-bold text-primary">Welcome back, {userData?.name}!</h1>
           <p className="text-muted-foreground mt-1">Real-time school management dashboard.</p>
         </div>
 

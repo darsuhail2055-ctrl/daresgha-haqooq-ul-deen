@@ -15,12 +15,33 @@ import {
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
 import { User, Notice, Student, Parent, AttendanceRecord } from '@/lib/types';
-import { format, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { 
-  Bar, BarChart, CartesianGrid, XAxis, ResponsiveContainer, 
-  Tooltip, Legend, Line, LineChart, YAxis, PieChart, Pie, Cell 
+  Bar, BarChart, CartesianGrid, XAxis, Tooltip, Legend, PieChart, Pie, Cell, YAxis
 } from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+
+const studentGrowthConfig = {
+  students: {
+    label: "Students",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
+
+const attendanceConfig = {
+  Present: {
+    label: "Present",
+    color: "hsl(var(--chart-1))",
+  },
+  Absent: {
+    label: "Absent",
+    color: "hsl(var(--destructive))",
+  },
+  Late: {
+    label: "Late",
+    color: "hsl(var(--chart-2))",
+  },
+} satisfies ChartConfig;
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -45,35 +66,30 @@ export default function Dashboard() {
 
   // --- Live Data Queries ---
 
-  // All Students
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff) return null;
     return collection(db, 'students');
   }, [db, isStaff]);
-  const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
+  const { data: students } = useCollection<Student>(studentsQuery);
 
-  // All Parents
   const parentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff) return null;
     return collection(db, 'parents');
   }, [db, isStaff]);
-  const { data: parents, loading: parentsLoading } = useCollection<Parent>(parentsQuery);
+  const { data: parents } = useCollection<Parent>(parentsQuery);
 
-  // All Users (to count Staff/Teachers)
   const usersQuery = useMemoFirebase(() => {
     if (!db || !isAdmin) return null;
     return collection(db, 'users');
   }, [db, isAdmin]);
   const { data: allUsers } = useCollection<User>(usersQuery);
 
-  // Recent Notices
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
   }, [db, user]);
   const { data: notices, loading: noticesLoading } = useCollection<Notice>(noticesQuery);
 
-  // Today's Attendance
   const today = format(new Date(), "yyyy-MM-dd");
   const todayAttendanceQuery = useMemoFirebase(() => {
     if (!db || !isStaff) return null;
@@ -81,7 +97,6 @@ export default function Dashboard() {
   }, [db, isStaff, today]);
   const { data: todayAttendance } = useCollection<AttendanceRecord>(todayAttendanceQuery);
 
-  // --- Parent Child Logic ---
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
@@ -99,8 +114,6 @@ export default function Dashboard() {
     return query(collection(db, 'attendance'), where('studentId', '==', activeChildId), limit(10));
   }, [db, activeChildId]);
   const { data: childAttendance } = useCollection<AttendanceRecord>(childAttendanceQuery);
-
-  // --- Calculations ---
 
   const stats = useMemo(() => {
     if (!mounted) return null;
@@ -139,15 +152,14 @@ export default function Dashboard() {
     };
   }, [mounted, students, parents, allUsers, todayAttendance, notices]);
 
-  // Chart Data
   const attendanceChartData = useMemo(() => {
-    if (!todayAttendance) return [];
+    if (!stats) return [];
     return [
-      { name: 'Present', value: stats?.presentToday || 0, fill: 'hsl(var(--chart-1))' },
-      { name: 'Absent', value: stats?.absentToday || 0, fill: 'hsl(var(--destructive))' },
-      { name: 'Late', value: stats?.lateToday || 0, fill: 'hsl(var(--chart-2))' },
+      { name: 'Present', value: stats.presentToday, fill: 'hsl(var(--chart-1))' },
+      { name: 'Absent', value: stats.absentToday, fill: 'hsl(var(--destructive))' },
+      { name: 'Late', value: stats.lateToday, fill: 'hsl(var(--chart-2))' },
     ];
-  }, [todayAttendance, stats]);
+  }, [stats]);
 
   const studentGrowthData = [
     { month: 'Jan', students: 45 },
@@ -192,7 +204,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* --- Admin/Staff Main Stats --- */}
         {isStaff && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard title="Total Students" value={stats?.totalStudents.toString() || '0'} icon={<Users className="text-primary" />} trend="Live" color="bg-primary/10" />
@@ -202,7 +213,6 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* --- Parent Specific Dashboard --- */}
         {isParent && children && children.length > 0 && (
           <div className="space-y-6">
             <div className="flex items-center gap-4 overflow-x-auto pb-2 scrollbar-hide">
@@ -295,7 +305,6 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* --- Charts & Detailed Stats (Admin/Staff) --- */}
         {isStaff && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="lg:col-span-2 border-none shadow-sm overflow-hidden">
@@ -307,15 +316,15 @@ export default function Dashboard() {
                 <BarChart3 className="text-muted-foreground/50" />
               </CardHeader>
               <CardContent className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
+                <ChartContainer config={studentGrowthConfig}>
                   <BarChart data={studentGrowthData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}} dy={10} />
                     <YAxis axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}} />
-                    <Tooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="students" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar dataKey="students" fill="var(--color-students)" radius={[4, 4, 0, 0]} barSize={40} />
                   </BarChart>
-                </ResponsiveContainer>
+                </ChartContainer>
               </CardContent>
             </Card>
 
@@ -326,7 +335,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent className="flex flex-col items-center">
                 <div className="h-[220px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ChartContainer config={attendanceConfig}>
                     <PieChart>
                       <Pie
                         data={attendanceChartData}
@@ -339,10 +348,10 @@ export default function Dashboard() {
                           <Cell key={`cell-${index}`} fill={entry.fill} />
                         ))}
                       </Pie>
-                      <Tooltip content={<ChartTooltipContent />} />
+                      <ChartTooltip content={<ChartTooltipContent />} />
                       <Legend verticalAlign="bottom" height={36}/>
                     </PieChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
                 <div className="w-full space-y-2 mt-4">
                   <div className="flex justify-between text-xs">
@@ -362,7 +371,6 @@ export default function Dashboard() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Announcements Section */}
           <div className="lg:col-span-2 space-y-6">
             <Card className="border-none shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between">
@@ -399,7 +407,6 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {/* Admin Quick Actions */}
             {isAdmin && (
               <Card className="border-none shadow-sm">
                 <CardHeader>
@@ -417,7 +424,6 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Right Sidebar Stats */}
           <div className="space-y-6">
             <Card className="border-none shadow-sm bg-primary text-primary-foreground">
               <CardHeader>

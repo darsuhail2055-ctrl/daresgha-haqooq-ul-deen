@@ -65,6 +65,20 @@
         "audience": { "type": "string" }
       },
       "required": ["id", "title", "content", "date", "audience"]
+    },
+    "SupportMessage": {
+      "title": "Support Message",
+      "description": "Messages sent to administrators from the login page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "subject", "message"]
     }
   },
   "auth": {
@@ -90,6 +104,10 @@
     "/notices/{noticeId}": {
       "schema": "Notice",
       "description": "Notice board."
+    },
+    "/support_messages/{messageId}": {
+      "schema": "SupportMessage",
+      "description": "Support inquiries from users."
     }
   }
 }

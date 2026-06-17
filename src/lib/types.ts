@@ -62,3 +62,12 @@ export interface LogRecord {
   entryTime?: string;
   exitTime?: string;
 }
+
+export interface SupportMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  timestamp: string;
+}

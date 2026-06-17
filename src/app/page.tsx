@@ -90,6 +90,9 @@ export default function LoginPage() {
       if (error.code === 'auth/email-already-in-use') message = "This email is already registered.";
       if (error.code === 'auth/weak-password') message = "Password should be at least 6 characters.";
       if (error.code === 'auth/invalid-credential') message = "Invalid credentials. Please check your email and password.";
+      if (error.code === 'auth/configuration-not-found') {
+        message = "Email/Password authentication is not enabled in the Firebase Console. Please enable it in the Authentication tab of your Firebase project.";
+      }
       
       toast({
         variant: "destructive",
@@ -140,6 +143,9 @@ export default function LoginPage() {
       let message = "Could not send reset email. Please try again.";
       if (error.code === 'auth/user-not-found') message = "No account found with this email.";
       if (error.code === 'auth/invalid-email') message = "The email address is invalid.";
+      if (error.code === 'auth/configuration-not-found') {
+        message = "Email/Password authentication is not enabled in the Firebase Console.";
+      }
       
       toast({
         variant: "destructive",

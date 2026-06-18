@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { 
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
-  Megaphone, User as UserIcon, Clock, Wallet
+  Megaphone, User as UserIcon, Clock, Wallet, Send, Plus
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc } from 'firebase/firestore';
@@ -150,9 +150,19 @@ export default function Dashboard() {
             <h1 className="text-3xl font-bold text-primary tracking-tight">Portal: {profileData.name}</h1>
             <p className="text-muted-foreground mt-1">Institutional Management • {format(new Date(), 'PPPP')}</p>
           </div>
-          <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold uppercase tracking-tighter">
-            {role?.replace('_', ' ')}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button asChild variant="default" className="gap-2 font-bold shadow-lg shadow-primary/20">
+                <Link href="/notices">
+                  <Plus size={18} />
+                  Send Notification
+                </Link>
+              </Button>
+            )}
+            <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold uppercase tracking-tighter">
+              {role?.replace('_', ' ')}
+            </Badge>
+          </div>
         </div>
 
         {isStaff && (
@@ -243,7 +253,9 @@ export default function Dashboard() {
                   <CardContent className="space-y-4">
                     {notices && notices.length > 0 ? notices.map((notice, i) => (
                       <div key={i} className="pb-3 border-b border-border/50 last:border-0 last:pb-0">
-                        <p className="text-sm font-bold text-primary hover:underline cursor-pointer">{notice.title}</p>
+                        <Link href="/notices" className="text-sm font-bold text-primary hover:underline cursor-pointer">
+                          {notice.title}
+                        </Link>
                         <p className="text-[10px] text-muted-foreground mt-1">{format(new Date(notice.date), 'MMM d, yyyy')}</p>
                       </div>
                     )) : <p className="text-xs text-muted-foreground italic">No active notices.</p>}

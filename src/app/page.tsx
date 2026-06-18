@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, writeBatch, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -83,12 +83,12 @@ export default function LoginPage() {
   const finalizeSignup = async () => {
     if (!auth || !db) return;
     try {
+      // 1. Create the Auth User
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
 
-      const batch = writeBatch(db);
-
+      // 2. Prepare the Profile Document
       const userProfile: User = {
         id: firebaseUser.uid,
         name,
@@ -104,8 +104,12 @@ export default function LoginPage() {
         studentIds: [],
       };
 
-      batch.set(doc(db, 'users', firebaseUser.uid), userProfile);
+      // 3. Write to Firestore and strictly await completion
+      // We use setDoc here for the primary profile to ensure it is written before navigation
+      await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
 
+      // 4. Batch other related records
+      const batch = writeBatch(db);
       if (finalRole === 'STUDENT') {
         batch.set(doc(db, 'students', firebaseUser.uid), {
           id: firebaseUser.uid,
@@ -125,7 +129,6 @@ export default function LoginPage() {
           studentIds: [],
         });
       }
-
       await batch.commit();
       
       toast({ 
@@ -133,6 +136,7 @@ export default function LoginPage() {
         description: `Your profile as ${finalRole.replace('_', ' ')} has been set up.` 
       });
       
+      // Navigate to dashboard only after all writes are confirmed
       router.push('/dashboard');
     } catch (err: any) {
       console.error("Signup error:", err);

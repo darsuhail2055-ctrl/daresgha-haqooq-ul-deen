@@ -12,15 +12,18 @@ import {
   Megaphone, User as UserIcon, Book, Star, Wallet
 } from 'lucide-react';
 import Link from 'next/link';
-import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
+import { collection, query, limit, orderBy, doc, where, setDoc } from 'firebase/firestore';
 import { User, Notice, Student, AttendanceRecord, Homework } from '@/lib/types';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
+  const [isRepairing, setIsRepairing] = useState(false);
 
   const profileDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -28,6 +31,43 @@ export default function Dashboard() {
   }, [db, user?.uid]);
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
+
+  // --- Automatic Profile Recovery (Repair) ---
+  useEffect(() => {
+    const repairProfile = async () => {
+      if (!profileLoading && !profileData && user && db && !isRepairing) {
+        console.warn('Profile missing for authenticated user. Initiating automatic recovery.');
+        setIsRepairing(true);
+        const userRef = doc(db, 'users', user.uid);
+        
+        const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
+        const finalRole = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT';
+
+        const repairedProfile: User = {
+          id: user.uid,
+          name: user.displayName || user.email?.split('@')[0] || 'System User',
+          email: user.email?.toLowerCase() || '',
+          role: finalRole,
+          status: 'Active',
+          studentIds: [],
+        };
+
+        try {
+          await setDoc(userRef, repairedProfile, { merge: true });
+          toast({
+            title: "Profile Repaired",
+            description: "Your missing user profile has been automatically recovered."
+          });
+        } catch (error) {
+          console.error('Failed to repair profile:', error);
+        } finally {
+          setIsRepairing(false);
+        }
+      }
+    };
+
+    repairProfile();
+  }, [profileLoading, profileData, user, db, isRepairing, toast]);
 
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
   const isTeacher = profileData?.role === 'TEACHER';
@@ -87,20 +127,23 @@ export default function Dashboard() {
     return { totalStudents, boysCount, girlsCount, totalNotices: notices?.length || 0 };
   }, [students, notices]);
 
-  if (userLoading || profileLoading) {
-    return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" size={40} /></div>;
+  if (userLoading || profileLoading || isRepairing) {
+    return <div className="flex flex-col items-center justify-center h-screen space-y-4">
+      <Loader2 className="animate-spin text-primary" size={40} />
+      {isRepairing && <p className="text-sm font-medium animate-pulse">Syncing user data...</p>}
+    </div>;
   }
 
   if (!profileData) {
     return (
       <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
         <ShieldAlert className="text-destructive mb-4" size={48} />
-        <h2 className="text-2xl font-bold">Profile Not Found</h2>
+        <h2 className="text-2xl font-bold">Session Syncing</h2>
         <p className="text-muted-foreground mt-2 max-w-sm">
-          We couldn't retrieve your user profile. Please try logging out and back in.
+          We are finalizing your profile synchronization. If this takes more than a few seconds, please try refreshing.
         </p>
-        <Button variant="outline" className="mt-6" asChild>
-          <Link href="/">Back to Home</Link>
+        <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>
+          Refresh Dashboard
         </Button>
       </div>
     );

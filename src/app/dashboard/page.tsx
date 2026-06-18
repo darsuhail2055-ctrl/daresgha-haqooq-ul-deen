@@ -9,14 +9,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { 
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
-  ShieldCheck, ShieldAlert, BookOpen, Clock, ClipboardCheck,
-  TrendingUp, BarChart3, UserPlus, MessageSquare, Megaphone,
+  ShieldAlert, BookOpen, Clock, ClipboardCheck,
+  BarChart3, UserPlus, Megaphone,
   User as UserIcon, Book, Star
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
-import { User, Notice, Student, Parent, AttendanceRecord } from '@/lib/types';
+import { User, Notice, Student, AttendanceRecord } from '@/lib/types';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -40,8 +41,6 @@ export default function Dashboard() {
   const isStaff = isAdmin || isTeacher;
   const isParent = profileData?.role === 'PARENT';
   const isStudent = profileData?.role === 'STUDENT';
-
-  // --- Live Data Queries with Role Guards ---
 
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !profileData || !isStaff) return null;
@@ -82,8 +81,13 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     if (!mounted) return null;
     const totalStudents = students?.length || 0;
+    const boysCount = students?.filter(s => s.gender === 'Male').length || 0;
+    const girlsCount = students?.filter(s => s.gender === 'Female').length || 0;
+    
     return {
       totalStudents,
+      boysCount,
+      girlsCount,
       totalNotices: notices?.length || 0,
     };
   }, [mounted, students, notices]);
@@ -119,10 +123,10 @@ export default function Dashboard() {
 
         {isStaff && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Total Students" value={stats?.totalStudents.toString() || '0'} icon={<Users className="text-primary" />} trend="Live" color="bg-primary/10" />
+            <StatCard title="Total Students" value={stats?.totalStudents.toString() || '0'} icon={<Users className="text-primary" />} trend="Total" color="bg-primary/10" />
+            <StatCard title="Boys" value={stats?.boysCount.toString() || '0'} icon={<Users className="text-blue-600" />} trend="Live" color="bg-blue-100" />
+            <StatCard title="Girls" value={stats?.girlsCount.toString() || '0'} icon={<Users className="text-pink-600" />} trend="Live" color="bg-pink-100" />
             <StatCard title="Announcements" value={stats?.totalNotices.toString() || '0'} icon={<Megaphone className="text-accent" />} trend="Recent" color="bg-accent/10" />
-            <StatCard title="Quick Search" value="Search" icon={<BookOpen className="text-green-600" />} trend="Tool" color="bg-green-100" />
-            <StatCard title="Reports" value="View" icon={<BarChart3 className="text-pink-600" />} trend="Analytics" color="bg-pink-100" />
           </div>
         )}
 
@@ -140,7 +144,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {attendanceToDisplay.map((record, i) => (
+                  {(attendanceToDisplay || []).map((record, i) => (
                     <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border">
                       <div className="flex items-center gap-4">
                         <Calendar size={16} className="text-muted-foreground" />
@@ -160,7 +164,7 @@ export default function Dashboard() {
                       </Badge>
                     </div>
                   ))}
-                  {attendanceToDisplay.length === 0 && (
+                  {(!attendanceToDisplay || attendanceToDisplay.length === 0) && (
                     <div className="py-8 text-center text-muted-foreground italic">No attendance records found.</div>
                   )}
                 </div>
@@ -186,6 +190,7 @@ export default function Dashboard() {
                     <Star className="mx-auto text-primary mb-2" size={24} />
                     <p className="text-xs font-bold text-primary">Class: {userData.className}</p>
                     <p className="text-[10px] text-muted-foreground">Roll: {userData.rollNumber}</p>
+                    <Badge variant="secondary" className="mt-2 text-[9px]">{userData.gender}</Badge>
                   </div>
                 )}
               </CardContent>
@@ -245,7 +250,7 @@ export default function Dashboard() {
                        className="w-full justify-start"
                        onClick={() => setActiveChildId(child.id)}
                      >
-                       {child.name}
+                       {child.name} ({child.gender})
                      </Button>
                    ))}
                  </CardContent>

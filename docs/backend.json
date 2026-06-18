@@ -10,7 +10,8 @@
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["PRIMARY_ADMIN", "SUB_ADMIN", "TEACHER", "STUDENT"] },
-        "avatar": { "type": "string" }
+        "avatar": { "type": "string" },
+        "gender": { "type": "string", "enum": ["Male", "Female"] }
       },
       "required": ["id", "name", "email", "role"]
     },
@@ -25,9 +26,10 @@
         "rollNumber": { "type": "string" },
         "className": { "type": "string" },
         "section": { "type": "string" },
-        "parentId": { "type": "string" }
+        "parentId": { "type": "string" },
+        "gender": { "type": "string", "enum": ["Male", "Female"] }
       },
-      "required": ["id", "name", "rollNumber", "className", "section"]
+      "required": ["id", "name", "rollNumber", "className", "section", "gender"]
     },
     "Parent": {
       "title": "Parent",

@@ -6,14 +6,14 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, ShieldCheck, UserCircle, Loader2, Mail, Phone, Book, School, MapPin } from 'lucide-react';
+import { GraduationCap, Loader2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Role } from '@/lib/types';
+import { Role, Gender } from '@/lib/types';
 
 const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
@@ -26,6 +26,7 @@ export default function LoginPage() {
   // Registration Fields
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('STUDENT');
+  const [gender, setGender] = useState<Gender>('Male');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [subject, setSubject] = useState('');
@@ -73,6 +74,7 @@ export default function LoginPage() {
           name,
           email: email.toLowerCase(),
           role: finalRole,
+          gender: finalRole === 'STUDENT' ? gender : null,
           phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? phone : null,
           address: finalRole === 'PARENT' ? address : null,
           subject: finalRole === 'TEACHER' ? subject : null,
@@ -93,6 +95,7 @@ export default function LoginPage() {
             email: email.toLowerCase(),
             className,
             rollNumber,
+            gender,
             section: 'A',
           });
         } else if (finalRole === 'PARENT') {
@@ -184,6 +187,22 @@ export default function LoginPage() {
                     <Label htmlFor="name">Full Name</Label>
                     <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
                   </div>
+
+                  {role === 'STUDENT' && (
+                    <div className="space-y-2">
+                      <Label>Gender</Label>
+                      <RadioGroup value={gender} onValueChange={(v) => setGender(v as Gender)} className="flex gap-4">
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="Male" id="g-male" />
+                          <Label htmlFor="g-male">Male</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="Female" id="g-female" />
+                          <Label htmlFor="g-female">Female</Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                  )}
 
                   {role === 'PARENT' && (
                     <>

@@ -1,6 +1,8 @@
 
 export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
 
+export type Gender = 'Male' | 'Female';
+
 export interface User {
   id: string;
   name: string;
@@ -14,6 +16,7 @@ export interface User {
   className?: string; // For Students
   rollNumber?: string; // For Students
   studentIds?: string[]; // For Parents
+  gender?: Gender;
 }
 
 export interface Student {
@@ -27,6 +30,7 @@ export interface Student {
   parentId?: string;
   grades?: GradeRecord[];
   avatar?: string;
+  gender: Gender;
 }
 
 export interface Parent {

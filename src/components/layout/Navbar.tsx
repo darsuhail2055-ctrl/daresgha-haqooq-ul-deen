@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -104,11 +105,11 @@ export function AppSidebar({ role }: { role: Role }) {
       </SidebarContent>
 
       <SidebarFooter className="p-6 border-t border-white/5 space-y-6">
-        <div className="px-3 py-3 bg-white/5 rounded-xl text-center group-data-[collapsible=icon]:hidden border border-white/5">
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
-            Institutional Dev
+        <div className="px-3 py-4 bg-white/5 rounded-2xl text-center group-data-[collapsible=icon]:hidden border border-white/5 backdrop-blur-sm shadow-xl">
+          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
+            System Developed By
           </p>
-          <p className="text-[10px] font-bold text-primary mt-1">
+          <p className="text-[10px] font-black text-primary mt-1.5 uppercase tracking-wider">
             Dar Suhail Ashraf
           </p>
         </div>

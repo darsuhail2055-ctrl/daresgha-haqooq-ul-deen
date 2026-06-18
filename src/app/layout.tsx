@@ -6,7 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { SplashScreen } from '@/components/brand/SplashScreen';
 
 export const metadata: Metadata = {
-  title: 'School Management System | Developer Dar Suhail Ashraf',
+  title: 'School Management System | Dar Suhail Ashraf',
   description: 'A premium, modern school management system developed by Dar Suhail Ashraf.',
   icons: {
     icon: '/favicon.ico',

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -49,8 +50,8 @@ export function Logo({ className, showText = true, creditClassName, size = 48 }:
           <span className="font-black text-2xl tracking-tighter leading-none text-white uppercase italic">
             Scholar<span className="text-primary">Lite</span>
           </span>
-          <span className={cn("text-[10px] font-black uppercase tracking-[0.25em] text-muted-foreground mt-1.5 opacity-60", creditClassName)}>
-            Dev Dar Suhail Ashraf
+          <span className={cn("text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mt-1.5 opacity-60", creditClassName)}>
+            Developer Dar Suhail Ashraf
           </span>
         </div>
       )}

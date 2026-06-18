@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -24,14 +25,19 @@ export function SplashScreen() {
       "fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black transition-opacity duration-1000",
       !isVisible && "opacity-0 pointer-events-none"
     )}>
-      <div className="animate-in fade-in zoom-in duration-1000 flex flex-col items-center">
+      <div className="animate-in fade-in zoom-in duration-1000 flex flex-col items-center text-center">
         <Logo size={140} showText={false} className="mb-8" />
-        <h1 className="text-5xl font-black text-white tracking-tighter mb-2 uppercase italic selection:bg-primary/30">
-          Scholar<span className="text-primary">Lite</span>
+        <h1 className="text-4xl font-black text-white tracking-tighter mb-2 uppercase italic selection:bg-primary/30">
+          School Management System
         </h1>
-        <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground opacity-60">
-          Institutional Security Suite
-        </p>
+        <div className="space-y-1">
+          <p className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">
+            Scholar<span className="text-white">Lite</span>
+          </p>
+          <p className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
+            Developer: Dar Suhail Ashraf
+          </p>
+        </div>
         
         <div className="mt-16 w-64 h-1.5 bg-white/5 rounded-full overflow-hidden shadow-[0_0_15px_rgba(0,0,0,1)]">
           <div className="h-full bg-primary animate-[loading_2s_ease-in-out_infinite] shadow-[0_0_15px_rgba(255,0,0,0.5)]" />

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -277,6 +278,15 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+
+        <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground opacity-40">
+            School Management System • Institutional Security Suite
+          </p>
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">
+            Developed by Dar Suhail Ashraf
+          </p>
+        </footer>
       </div>
     </DashboardLayout>
   );

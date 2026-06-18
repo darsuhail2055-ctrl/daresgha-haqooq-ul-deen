@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2, AlertCircle, Search as SearchIcon, KeyRound, Mail } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -16,6 +17,7 @@ import { Role, Gender, User, Student } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Logo } from '@/components/brand/Logo';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
@@ -188,7 +190,10 @@ export default function LoginPage() {
           <h1 className="text-5xl font-black text-white tracking-tighter uppercase italic">
             Scholar<span className="text-primary">Lite</span>
           </h1>
-          <p className="text-xs font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60"> Institutional Management Portal </p>
+          <div className="space-y-1">
+            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60"> Institutional Management Portal </p>
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary"> Developer: Dar Suhail Ashraf </p>
+          </div>
         </div>
       </div>
 
@@ -349,7 +354,7 @@ export default function LoginPage() {
       </Card>
       
       <div className="mt-12 text-center">
-        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40"> ScholarLite Institution Security Suite • v4.0 </p>
+        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40"> ScholarLite Institution Security Suite • Developer: Dar Suhail Ashraf </p>
       </div>
     </div>
   );

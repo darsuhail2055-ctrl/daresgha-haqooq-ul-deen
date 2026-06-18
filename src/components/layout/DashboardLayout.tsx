@@ -58,13 +58,13 @@ function Header({ user, notificationCount }: { user: User; notificationCount: nu
           className="flex items-center gap-3 hover:bg-muted/50 p-1.5 rounded-xl transition-all border border-transparent hover:border-border/50"
         >
           <div className="text-right hidden sm:block">
-            <p className="text-sm font-black leading-none tracking-tight">{user.name || 'User Profile'}</p>
+            <p className="text-sm font-black leading-none tracking-tight">{user?.name || 'User Profile'}</p>
             <p className="text-[9px] text-muted-foreground mt-1 uppercase tracking-tighter font-black opacity-70">
-              {user.role?.replace('_', ' ')}
+              {user?.role?.replace('_', ' ')}
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20 shadow-sm transition-transform hover:scale-105 active:scale-95">
-            {user.avatar ? (
+            {user?.avatar ? (
               <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
             ) : (
               <UserCircle size={24} className="text-primary/60" />
@@ -80,7 +80,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const db = useFirestore();
 
   const noticesQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.id) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
   }, [db, user?.id]);
 

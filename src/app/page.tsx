@@ -96,29 +96,27 @@ export default function LoginPage() {
 
       let linkedStudentId: string | null = null;
 
-      // 2. Parent Linking Logic (Now the user is signed in, so they can query the students collection)
+      // 2. Parent Linking Logic
       if (finalRole === 'PARENT') {
-        if (targetRollNumber || targetStudentName) {
-          const studentsRef = collection(db, 'students');
-          let studentQuery;
+        try {
+          if (targetRollNumber || targetStudentName) {
+            const studentsRef = collection(db, 'students');
+            let studentQuery;
 
-          if (targetRollNumber) {
-            studentQuery = query(studentsRef, where('rollNumber', '==', targetRollNumber));
-          } else {
-            studentQuery = query(studentsRef, where('name', '==', targetStudentName));
-          }
-
-          const querySnapshot = await getDocs(studentQuery);
-          if (!querySnapshot.empty) {
-            if (querySnapshot.size > 1 && !targetRollNumber) {
-              // Note: In a real app we might handle this better, but for signup we take the first or error
-              setError("Multiple students found with that name. Please provide a Roll Number for precise identification.");
-              // We created the auth account but didn't finish profile. 
-              // Cleanup or let them update profile later. For MVP, we proceed or throw.
+            if (targetRollNumber) {
+              studentQuery = query(studentsRef, where('rollNumber', '==', targetRollNumber));
             } else {
+              studentQuery = query(studentsRef, where('name', '==', targetStudentName));
+            }
+
+            const querySnapshot = await getDocs(studentQuery);
+            if (!querySnapshot.empty) {
               linkedStudentId = querySnapshot.docs[0].id;
             }
           }
+        } catch (linkError) {
+          console.error("Automatic linking failed during signup:", linkError);
+          // Proceed without link if it fails to avoid blocking account creation
         }
       }
 
@@ -188,7 +186,7 @@ export default function LoginPage() {
   };
 
   if (userLoading) {
-    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin text-primary" size={40} /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="animate-spin text-primary" size={40} /></div>;
   }
 
   return (

@@ -55,7 +55,6 @@ export default function AttendancePage() {
 
   const dateString = format(date, "yyyy-MM-dd");
   
-  // Records query must be filtered by studentId for Parents/Students to avoid permission errors
   const recordsQuery = useMemoFirebase(() => {
     if (!db || !profileData || !user) return null;
     
@@ -130,10 +129,12 @@ export default function AttendancePage() {
       .finally(() => setSaving(false));
   };
 
-  if (userLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (userLoading || profileLoading) return <div className="flex items-center justify-center h-screen bg-background"><Loader2 className="animate-spin text-primary" size={40} /></div>;
+
+  if (!profileData) return null;
 
   return (
-    <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
+    <DashboardLayout user={profileData}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

@@ -2,14 +2,23 @@
 "use client"
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Calendar as CalendarIcon, Clock } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, Loader2 } from 'lucide-react';
 import { User } from '@/lib/types';
+import { doc } from 'firebase/firestore';
 
 export default function TimetablePage() {
-  const { user } = useUser();
+  const { user: authUser, loading: authLoading } = useUser();
+  const db = useFirestore();
+
+  const profileRef = useMemoFirebase(() => {
+    if (!db || !authUser) return null;
+    return doc(db, 'users', authUser.uid);
+  }, [db, authUser]);
+  
+  const { data: profile, loading: profileLoading } = useDoc<User>(profileRef);
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const slots = [
@@ -20,10 +29,18 @@ export default function TimetablePage() {
     { time: '12:00 - 01:00', Monday: 'PE', Tuesday: 'Arts', Wednesday: 'Arts', Thursday: 'PE', Friday: 'Music' },
   ];
 
-  if (!user) return null;
+  if (authLoading || profileLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
+  }
+
+  if (!profile) return null;
 
   return (
-    <DashboardLayout user={user as unknown as User}>
+    <DashboardLayout user={profile}>
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold text-primary">Class Timetable</h1>

@@ -29,6 +29,14 @@
     --chart-3: 195 30% 40%;
     --chart-4: 226 20% 60%;
     --chart-5: 195 70% 50%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 226 40% 15%;
+    --sidebar-primary: 226 40% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 5% 94%;
+    --sidebar-accent-foreground: 226 40% 15%;
+    --sidebar-border: 226 15% 90%;
+    --sidebar-ring: 226 40% 45%;
   }
 
   .dark {
@@ -51,6 +59,14 @@
     --border: 226 30% 20%;
     --input: 226 30% 20%;
     --ring: 226 40% 45%;
+    --sidebar-background: 226 40% 12%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 226 40% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 226 30% 18%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 226 30% 20%;
+    --sidebar-ring: 226 40% 45%;
   }
 }
 
@@ -64,9 +80,4 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline tracking-tight;
   }
-}
-
-/* Restrict animations to 150ms as per guidelines */
-* {
-  transition-duration: 150ms !important;
 }

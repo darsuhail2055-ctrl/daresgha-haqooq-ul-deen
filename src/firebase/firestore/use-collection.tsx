@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,6 +6,7 @@ import {
   Query,
   onSnapshot,
   DocumentData,
+  CollectionReference,
 } from 'firebase/firestore';
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
@@ -26,15 +28,18 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
     }
 
     // Extract the path for diagnostic logging
-    let collectionPath = 'unknown';
+    // CollectionReference has .path, Query objects might not directly
+    let collectionPath = 'unknown_collection';
     try {
-      // Attempt to extract path from internal query object for debugging
-      // @ts-ignore - access internal path if possible
-      collectionPath = query.path || query._query?.path?.toString() || 'collection';
-    } catch (e) {}
+      // In Firebase v9 SDK, query objects have a 'converter' or 'type' but path is nested
+      // @ts-ignore - access internal path for debugging purposes
+      collectionPath = (query as any).path || (query as any)._query?.path?.segments?.join('/') || 'collection';
+    } catch (e) {
+      console.warn('Could not resolve collection path for logging', e);
+    }
 
     if (process.env.NODE_ENV === 'development') {
-      console.log(`[Firestore Query] LISTING: ${collectionPath}`);
+      console.log(`[Firestore Query] STARTING: ${collectionPath}`);
     }
 
     setLoading(true);
@@ -50,12 +55,15 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setError(null);
       },
       async (err) => {
+        // Create the rich, contextual error asynchronously.
         const permissionError = new FirestorePermissionError({
           path: collectionPath,
           operation: 'list',
         });
         
+        // Emit the error with the global error emitter
         errorEmitter.emit('permission-error', permissionError);
+        
         setError(err);
         setLoading(false);
       }

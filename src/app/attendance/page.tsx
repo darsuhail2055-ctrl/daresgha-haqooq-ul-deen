@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { CalendarIcon, Loader2, PieChart } from 'lucide-react';
+import { CalendarIcon, Loader2, PieChart, ShieldAlert } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -28,36 +28,41 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false);
 
   const profileDocRef = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.uid) return null;
     return doc(db, 'users', user.uid);
-  }, [db, user]);
+  }, [db, user?.uid]);
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
-  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
-  const isStaff = isAdmin || profileData?.role === 'TEACHER';
-  const isParent = profileData?.role === 'PARENT';
-  const isStudent = profileData?.role === 'STUDENT';
+  const role = profileData?.role;
+  const isAdmin = role === 'PRIMARY_ADMIN' || role === 'SUB_ADMIN';
+  const isStaff = isAdmin || role === 'TEACHER';
+  const isParent = role === 'PARENT';
+  const isStudent = role === 'STUDENT';
 
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !profileData) return null;
-    if (isStaff) return collection(db, 'students');
+    if (!db || !profileData || !role) return null;
+    
+    const studentsRef = collection(db, 'students');
+    
+    if (isStaff) return studentsRef;
     if (isParent && profileData.studentIds?.length) {
-      return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
+      return query(studentsRef, where('id', 'in', profileData.studentIds));
     }
-    if (isStudent && user) {
-      return query(collection(db, 'students'), where('id', '==', user.uid));
+    if (isStudent && user?.uid) {
+      return query(studentsRef, where('id', '==', user.uid));
     }
     return null;
-  }, [db, profileData, isStaff, isParent, isStudent, user]);
+  }, [db, profileData, role, isStaff, isParent, isStudent, user?.uid]);
   
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const dateString = format(date, "yyyy-MM-dd");
   
   const recordsQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !user) return null;
+    if (!db || !profileData || !role || !user?.uid) return null;
     
-    const baseQuery = query(collection(db, 'attendance'), where('date', '==', dateString));
+    const attendanceRef = collection(db, 'attendance');
+    const baseQuery = query(attendanceRef, where('date', '==', dateString));
     
     if (isStaff) return baseQuery;
     
@@ -70,9 +75,9 @@ export default function AttendancePage() {
     }
     
     return null;
-  }, [db, profileData, dateString, isStaff, isParent, isStudent, user]);
+  }, [db, profileData, role, dateString, isStaff, isParent, isStudent, user?.uid]);
   
-  const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
+  const { data: records, error: recordsError } = useCollection<AttendanceRecord>(recordsQuery);
 
   useEffect(() => {
     if (records) {
@@ -128,9 +133,25 @@ export default function AttendancePage() {
       .finally(() => setSaving(false));
   };
 
-  if (userLoading || profileLoading) return <div className="flex items-center justify-center h-screen bg-background"><Loader2 className="animate-spin text-primary" size={40} /></div>;
+  if (userLoading || profileLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen space-y-4">
+        <Loader2 className="animate-spin text-primary" size={40} />
+        <p className="text-sm font-medium animate-pulse text-muted-foreground">Syncing records...</p>
+      </div>
+    );
+  }
 
-  if (!profileData) return null;
+  if (!profileData) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
+        <ShieldAlert className="text-destructive mb-4" size={48} />
+        <h2 className="text-2xl font-bold">Access Verification</h2>
+        <p className="text-muted-foreground mt-2 max-w-sm">Initializing your attendance session...</p>
+        <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>Retry Sync</Button>
+      </div>
+    );
+  }
 
   return (
     <DashboardLayout user={profileData}>
@@ -171,7 +192,13 @@ export default function AttendancePage() {
           </CardHeader>
           <CardContent>
             {loadingStudents ? (
-              <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
+              <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
+            ) : recordsError ? (
+              <div className="py-12 text-center text-destructive flex flex-col items-center gap-2">
+                <ShieldAlert size={32} />
+                <p className="font-bold">Permission Denied</p>
+                <p className="text-sm">We couldn't load the records. Please try again or contact your administrator.</p>
+              </div>
             ) : (
               <>
                 <div className="rounded-md border border-border">

@@ -48,13 +48,17 @@ service cloud.firestore {
     match /students/{studentId} {
       allow read: if isStaff() || isOwner(studentId) || isParentOf(studentId);
       allow list: if isSignedIn();
-      allow write: if isAdmin();
+      allow create: if isSignedIn() && isOwner(studentId);
+      allow update: if (isSignedIn() && isOwner(studentId)) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /parents/{parentId} {
       allow read: if isStaff() || isOwner(parentId);
-      allow list: if isStaff();
-      allow write: if isAdmin();
+      allow list: if isStaff() || isSignedIn(); // Allow parents to list for initial link check
+      allow create: if isSignedIn() && isOwner(parentId);
+      allow update: if (isSignedIn() && isOwner(parentId)) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /attendance/{recordId} {
@@ -77,6 +81,12 @@ service cloud.firestore {
       allow read: if isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId);
       allow list: if isSignedIn();
       allow write: if isStaff();
+    }
+    
+    match /fees/{feeId} {
+      allow read: if isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId);
+      allow list: if isSignedIn();
+      allow write: if isAdmin();
     }
   }
 }

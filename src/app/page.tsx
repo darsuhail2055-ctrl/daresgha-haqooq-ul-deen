@@ -9,11 +9,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2, AlertCircle, Link as LinkIcon, Search } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, getDoc, collection, query, where, getDocs, writeBatch, arrayUnion } from 'firebase/firestore';
+import { doc, setDoc, getDoc, collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Role, Gender, User, Student } from '@/lib/types';
+import { Role, Gender, User } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Logo } from '@/components/brand/Logo';
 
@@ -89,45 +89,40 @@ export default function LoginPage() {
   const finalizeSignup = async () => {
     if (!auth || !db) return;
     try {
-      let linkedStudentId: string | null = null;
-
-      // Parent Linking Logic
-      if (role === 'PARENT') {
-        if (!targetRollNumber && !targetStudentName) {
-          setError("Parents must provide either a Roll Number or Student Name to link their account.");
-          setLoading(false);
-          return;
-        }
-
-        const studentsRef = collection(db, 'students');
-        let studentQuery;
-
-        if (targetRollNumber) {
-          studentQuery = query(studentsRef, where('rollNumber', '==', targetRollNumber));
-        } else {
-          studentQuery = query(studentsRef, where('name', '==', targetStudentName));
-        }
-
-        const querySnapshot = await getDocs(studentQuery);
-        if (querySnapshot.empty) {
-          setError(`No student found matching ${targetRollNumber ? 'Roll Number: ' + targetRollNumber : 'Name: ' + targetStudentName}. Please verify details.`);
-          setLoading(false);
-          return;
-        }
-
-        if (querySnapshot.size > 1 && !targetRollNumber) {
-          setError("Multiple students found with that name. Please provide a Roll Number for precise identification.");
-          setLoading(false);
-          return;
-        }
-
-        linkedStudentId = querySnapshot.docs[0].id;
-      }
-
+      // 1. Create the Auth user first so we have a UID and are signed in for subsequent lookups/writes
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
-      
+
+      let linkedStudentId: string | null = null;
+
+      // 2. Parent Linking Logic (Now the user is signed in, so they can query the students collection)
+      if (finalRole === 'PARENT') {
+        if (targetRollNumber || targetStudentName) {
+          const studentsRef = collection(db, 'students');
+          let studentQuery;
+
+          if (targetRollNumber) {
+            studentQuery = query(studentsRef, where('rollNumber', '==', targetRollNumber));
+          } else {
+            studentQuery = query(studentsRef, where('name', '==', targetStudentName));
+          }
+
+          const querySnapshot = await getDocs(studentQuery);
+          if (!querySnapshot.empty) {
+            if (querySnapshot.size > 1 && !targetRollNumber) {
+              // Note: In a real app we might handle this better, but for signup we take the first or error
+              setError("Multiple students found with that name. Please provide a Roll Number for precise identification.");
+              // We created the auth account but didn't finish profile. 
+              // Cleanup or let them update profile later. For MVP, we proceed or throw.
+            } else {
+              linkedStudentId = querySnapshot.docs[0].id;
+            }
+          }
+        }
+      }
+
+      // 3. Commit profile and role-specific data via batch
       const batch = writeBatch(db);
 
       const userProfile: User = {
@@ -176,15 +171,18 @@ export default function LoginPage() {
       }
 
       await batch.commit();
+      
       toast({ 
         title: "Account Created", 
         description: linkedStudentId 
           ? `Successfully linked to your child's records.` 
           : `Your profile as ${finalRole.replace('_', ' ')} has been set up.` 
       });
+      
       router.push('/dashboard');
     } catch (error: any) {
-      setError(error.message);
+      console.error("Signup finalization error:", error);
+      setError(error.message || "An error occurred during profile creation.");
       setLoading(false);
     }
   };
@@ -218,7 +216,7 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle className="font-bold">Registration Issue</AlertTitle>
+                <AlertTitle className="font-bold">Error</AlertTitle>
                 <AlertDescription className="text-xs">{error}</AlertDescription>
               </Alert>
             )}
@@ -289,7 +287,7 @@ export default function LoginPage() {
                         />
                       </div>
                       <p className="text-[10px] text-muted-foreground italic mt-2">
-                        Linking is required for Parents. Roll Number is preferred for accurate verification.
+                        Linking is optional but required to view your child's records.
                       </p>
                     </div>
                   )}

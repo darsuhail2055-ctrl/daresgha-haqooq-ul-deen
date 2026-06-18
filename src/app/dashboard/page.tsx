@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -102,18 +103,6 @@ export default function Dashboard() {
   }, [db, currentDisplayId, profileLoading, profileData]);
   const { data: attendance } = useCollection<AttendanceRecord>(attendanceQuery);
 
-  const homeworkQuery = useMemoFirebase(() => {
-    if (!db || (!isStudent && !isParent) || profileLoading || !profileData) return null;
-    return query(collection(db, 'homework'), orderBy('dueDate', 'asc'), limit(3));
-  }, [db, isStudent, isParent, profileLoading, profileData]);
-  const { data: recentHomework } = useCollection<Homework>(homeworkQuery);
-
-  const gradesQuery = useMemoFirebase(() => {
-    if (!db || !currentDisplayId || profileLoading || !profileData) return null;
-    return query(collection(db, 'grades'), where('studentId', '==', currentDisplayId), limit(5));
-  }, [db, currentDisplayId, profileLoading, profileData]);
-  const { data: grades } = useCollection<any>(gradesQuery);
-
   useEffect(() => {
     if (children && children.length > 0 && !activeChildId) {
       setActiveChildId(children[0].id);
@@ -164,8 +153,8 @@ export default function Dashboard() {
         {isStaff && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard title="Student Registry" value={stats.totalStudents.toString()} icon={<Users className="text-primary" />} trend="Total" color="bg-primary/10" />
-            <StatCard title="Male Records" value={stats.boysCount.toString()} icon={<Users className="text-blue-600" />} trend="Active" color="bg-blue-50" />
-            <StatCard title="Female Records" value={stats.girlsCount.toString()} icon={<Users className="text-pink-600" />} trend="Active" color="bg-pink-50" />
+            <StatCard title="Boys" value={stats.boysCount.toString()} icon={<Users className="text-blue-600" />} trend="Male" color="bg-blue-50" />
+            <StatCard title="Girls" value={stats.girlsCount.toString()} icon={<Users className="text-pink-600" />} trend="Female" color="bg-pink-50" />
             <StatCard title="Announcements" value={stats.totalNotices.toString()} icon={<Megaphone className="text-accent" />} trend="Board" color="bg-accent/10" />
           </div>
         )}
@@ -200,7 +189,7 @@ export default function Dashboard() {
                             <p className="text-[10px] text-muted-foreground uppercase font-black">{record.status}</p>
                           </div>
                         </div>
-                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : 'bg-red-600')}>
+                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600')}>
                           {record.status}
                         </Badge>
                       </div>

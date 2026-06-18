@@ -55,14 +55,14 @@ export default function StudentsPage() {
   const isStaff = isAdmin || profileData?.role === 'TEACHER';
 
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !isStaff) return null;
+    if (!db || !isStaff || profileLoading || !profileData) return null;
     return collection(db, 'students');
-  }, [db, isStaff]);
+  }, [db, isStaff, profileLoading, profileData]);
 
   const parentsQuery = useMemoFirebase(() => {
-    if (!db || !isStaff) return null;
+    if (!db || !isStaff || profileLoading || !profileData) return null;
     return collection(db, 'parents');
-  }, [db, isStaff]);
+  }, [db, isStaff, profileLoading, profileData]);
 
   const { data: students, loading: studentsLoading } = useCollection<Student>(studentsQuery);
   const { data: parents } = useCollection<Parent>(parentsQuery);
@@ -122,10 +122,10 @@ export default function StudentsPage() {
 
     const updateStudent = updateDoc(studentRef, { parentId: selectedParentId });
     const updateParentRecord = updateDoc(parentRef, { studentIds: arrayUnion(linkingStudent.id) });
-    const updateUserProfile = setDoc(parentUserRef, { 
+    const updateUserProfile = updateDoc(parentUserRef, { 
       studentIds: arrayUnion(linkingStudent.id), 
       role: 'PARENT' 
-    }, { merge: true });
+    });
 
     Promise.all([updateStudent, updateParentRecord, updateUserProfile])
       .then(() => {
@@ -205,7 +205,9 @@ export default function StudentsPage() {
                                 <span>ID: <span className="font-mono">{student.rollNumber}</span></span>
                                 <div className="flex items-center gap-2">
                                   <Badge variant="secondary" className="text-[9px] px-1.5 py-0">{student.className}</Badge>
-                                  <Badge variant="outline" className="text-[9px] px-1.5 py-0">{student.gender}</Badge>
+                                  <Badge variant="outline" className="text-[9px] px-1.5 py-0">
+                                    {student.gender === 'Male' ? 'Boy' : 'Girl'}
+                                  </Badge>
                                 </div>
                               </div>
                             </div>
@@ -254,15 +256,15 @@ export default function StudentsPage() {
               <Input id="s-name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Full name" />
             </div>
             <div className="grid gap-2">
-              <Label>Gender Selection</Label>
+              <Label>Gender</Label>
               <RadioGroup value={formData.gender as Gender} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-4">
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Male" id="edit-g-male" />
-                  <Label htmlFor="edit-g-male">Male</Label>
+                  <RadioGroupItem value="Male" id="edit-g-boy" />
+                  <Label htmlFor="edit-g-boy">Boy</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Female" id="edit-g-female" />
-                  <Label htmlFor="edit-g-female">Female</Label>
+                  <RadioGroupItem value="Female" id="edit-g-girl" />
+                  <Label htmlFor="edit-g-girl">Girl</Label>
                 </div>
               </RadioGroup>
             </div>

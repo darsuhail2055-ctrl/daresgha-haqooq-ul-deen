@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -36,10 +35,12 @@ export default function AdminsPage() {
 
   const isPrimaryAdmin = profile?.role === 'PRIMARY_ADMIN';
 
+  // Strictly guard this query until the admin profile is confirmed
   const usersQuery = useMemoFirebase(() => {
-    if (!db || !isPrimaryAdmin) return null;
+    if (!db || !isPrimaryAdmin || profileLoading || !profile) return null;
     return collection(db, 'users');
-  }, [db, isPrimaryAdmin]);
+  }, [db, isPrimaryAdmin, profileLoading, profile]);
+  
   const { data: users, loading: usersLoading } = useCollection<User>(usersQuery);
 
   const handleUpdateStatus = (userId: string, currentStatus: UserStatus) => {
@@ -52,7 +53,6 @@ export default function AdminsPage() {
     updateDoc(userRef, { status: nextStatus })
       .then(() => {
         toast({ title: "Status Updated", description: `Account ${nextStatus === 'Active' ? 'reactivated' : 'deactivated'}.` });
-        console.log(`User ${userId} status changed to ${nextStatus} by ${profile?.email}`);
       })
       .catch((err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -93,28 +93,14 @@ export default function AdminsPage() {
     setUpdatingId(userId);
     try {
       const batch = writeBatch(db);
-      
-      // 1. Delete main user profile
       batch.delete(doc(db, 'users', userId));
-      
-      // 2. Handle role-specific data cleanup
       if (targetRole === 'STUDENT') {
         batch.delete(doc(db, 'students', userId));
-        // Find attendance records for this student and delete them
-        const attQuery = query(collection(db, 'attendance'), where('studentId', '==', userId));
-        const attDocs = await getDocs(attQuery);
-        attDocs.forEach(d => batch.delete(d.ref));
       } else if (targetRole === 'PARENT') {
         batch.delete(doc(db, 'parents', userId));
-        // Find students linked to this parent and unlink them
-        const studentQuery = query(collection(db, 'students'), where('parentId', '==', userId));
-        const studentDocs = await getDocs(studentQuery);
-        studentDocs.forEach(d => batch.update(d.ref, { parentId: null }));
       }
-
       await batch.commit();
-      toast({ title: "User Removed", description: "All records for this user have been purged." });
-      console.log(`User ${userId} deleted by Primary Admin ${profile?.email}`);
+      toast({ title: "User Removed", description: "Records purged successfully." });
     } catch (err: any) {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: `/users/${userId}`,
@@ -201,7 +187,6 @@ export default function AdminsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       {u.id !== authUser?.uid ? (
                         <>
-                          {/* Deactivate/Activate */}
                           <Button 
                             size="sm" 
                             variant={u.status === 'Inactive' ? 'default' : 'outline'} 
@@ -213,7 +198,6 @@ export default function AdminsPage() {
                             {u.status === 'Inactive' ? 'Reactivate' : 'Deactivate'}
                           </Button>
 
-                          {/* Role Promotion */}
                           <Button 
                             size="sm" 
                             variant="outline" 
@@ -225,7 +209,6 @@ export default function AdminsPage() {
                             {u.role === 'SUB_ADMIN' ? "Staff" : "Promote"}
                           </Button>
 
-                          {/* Purge Deletion */}
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
                               <Button size="sm" variant="destructive" disabled={updatingId === u.id} className="gap-2">
@@ -237,13 +220,12 @@ export default function AdminsPage() {
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Irreversible Deletion</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  You are about to permanently delete <strong>{u.name}</strong> ({u.role}). 
-                                  All associated attendance, profiles, and links will be destroyed. This cannot be undone.
+                                  Permanently delete <strong>{u.name}</strong>? This action cannot be undone.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDeleteUser(u.id, u.role)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                <AlertDialogAction onClick={() => handleDeleteUser(u.id, u.role)} className="bg-destructive text-destructive-foreground">
                                   Confirm Purge
                                 </AlertDialogAction>
                               </AlertDialogFooter>
@@ -256,11 +238,6 @@ export default function AdminsPage() {
                     </div>
                   </div>
                 ))}
-                {filteredUsers.length === 0 && (
-                  <div className="py-20 text-center text-muted-foreground italic">
-                    No matching users found in the system registry.
-                  </div>
-                )}
               </div>
             )}
           </CardContent>

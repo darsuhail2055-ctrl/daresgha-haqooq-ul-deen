@@ -25,6 +25,18 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
       return;
     }
 
+    // Extract the path for diagnostic logging
+    let collectionPath = 'unknown';
+    try {
+      // Attempt to extract path from internal query object for debugging
+      // @ts-ignore - access internal path if possible
+      collectionPath = query.path || query._query?.path?.toString() || 'collection';
+    } catch (e) {}
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[Firestore Query] LISTING: ${collectionPath}`);
+    }
+
     setLoading(true);
     const unsubscribe = onSnapshot(
       query,
@@ -38,16 +50,8 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setError(null);
       },
       async (err) => {
-        // Extract the path for diagnostic logging
-        let path = 'unknown';
-        try {
-          // Attempt to extract path from internal query object
-          const q = query as any;
-          path = q.path || q._query?.path?.toString() || 'collection';
-        } catch (e) {}
-
         const permissionError = new FirestorePermissionError({
-          path,
+          path: collectionPath,
           operation: 'list',
         });
         

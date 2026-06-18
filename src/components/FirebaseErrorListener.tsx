@@ -8,36 +8,25 @@ import { getAuth } from 'firebase/auth';
 
 /**
  * Centrally listens for Firestore permission errors and logs detailed diagnostic information.
- * This helps identify if errors occur because of missing auth state or incorrect rules.
+ * Only logs to console in development and shows a user-friendly toast.
  */
 export function FirebaseErrorListener() {
   const { toast } = useToast();
 
   useEffect(() => {
     const handlePermissionError = (error: FirestorePermissionError) => {
-      // Access the auth instance directly to check the real-time state
       const auth = typeof window !== 'undefined' ? getAuth() : null;
       const currentUser = auth?.currentUser;
       const uid = currentUser?.uid || 'UNAUTHENTICATED';
       
-      // Detailed logging for debugging
       if (process.env.NODE_ENV === 'development') {
-        console.group('🛡️ FIREBASE PERMISSION DENIED');
-        console.error('Operation:', error.context.operation);
-        console.error('Path:', error.context.path);
-        console.error('User UID:', uid);
-        console.error('Auth Status:', currentUser ? 'Authenticated' : 'Unauthenticated');
-        if (error.context.requestResourceData) {
-          console.error('Payload:', error.context.requestResourceData);
-        }
-        console.groupEnd();
+        console.warn(`🛡️ FIRESTORE PERMISSION DENIED: [${error.context.operation}] at [${error.context.path}] for User [${uid}]`);
       }
 
-      // Surface a clean error to the user via a toast.
       toast({
         variant: 'destructive',
-        title: 'Access Denied',
-        description: `Permission denied for ${error.context.operation} at ${error.context.path}.`,
+        title: 'Access Restointed',
+        description: `Permission denied for ${error.context.operation} at ${error.context.path}. Syncing session...`,
       });
     };
 

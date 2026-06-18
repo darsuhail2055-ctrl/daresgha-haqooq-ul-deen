@@ -1,6 +1,8 @@
 
 export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
 
+export type UserStatus = 'Active' | 'Inactive';
+
 export type Gender = 'Male' | 'Female';
 
 export interface User {
@@ -8,6 +10,7 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  status?: UserStatus;
   avatar?: string;
   phone?: string;
   address?: string; // For Parents

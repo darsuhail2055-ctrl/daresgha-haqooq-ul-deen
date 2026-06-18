@@ -21,59 +21,62 @@ service cloud.firestore {
       return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
     }
 
+    function isPrimaryAdmin() {
+      return isSignedIn() && getUserData().role == 'PRIMARY_ADMIN';
+    }
+
     function isStaff() {
-      let role = getUserData().role;
-      return isSignedIn() && (role == 'PRIMARY_ADMIN' || role == 'SUB_ADMIN' || role == 'TEACHER');
+      let data = getUserData();
+      return isSignedIn() && (data.role == 'PRIMARY_ADMIN' || data.role == 'SUB_ADMIN' || data.role == 'TEACHER');
     }
 
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // Users can read their own profile, Admins can read all.
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      // Admins need to list users for management
       allow list: if isAdmin();
-      // Only Admins can create or update roles and student links.
+      // Users can create their own profile. Admins can manage all.
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'studentIds']));
-      allow delete: if hasRole('PRIMARY_ADMIN');
+      allow update: if (isSignedIn() && request.auth.uid == userId) || isAdmin();
+      // Primary Admin can delete any account except their own (handled in frontend logic for safety, rule allows it for Admin)
+      allow delete: if isPrimaryAdmin();
     }
 
     match /students/{studentId} {
-      // Staff can read all. Parents only their children. Students only themselves.
       allow read: if isStaff() || 
                     (isSignedIn() && request.auth.uid == studentId) ||
                     (isSignedIn() && hasRole('PARENT') && studentId in getUserData().get('studentIds', []));
-      
-      // Broaden list permission to allow filtered queries for parents and students
       allow list: if isSignedIn();
       allow write: if isAdmin();
+      allow delete: if isPrimaryAdmin();
     }
 
     match /parents/{parentId} {
       allow read: if isStaff() || (isSignedIn() && request.auth.uid == parentId);
       allow list: if isStaff();
       allow write: if isAdmin();
+      allow delete: if isPrimaryAdmin();
     }
 
     match /attendance/{recordId} {
-      // Permission checks must be against the studentId in the record
       allow read: if isStaff() || 
                     (isSignedIn() && request.auth.uid == resource.data.studentId) ||
                     (isSignedIn() && hasRole('PARENT') && resource.data.studentId in getUserData().get('studentIds', []));
-      
       allow list: if isSignedIn();
-      allow write: if isStaff(); // Teachers and Admins can mark attendance
+      allow write: if isStaff();
+      allow delete: if isPrimaryAdmin();
     }
 
     match /notices/{noticeId} {
       allow read, list: if isSignedIn();
       allow write: if isAdmin();
+      allow delete: if isPrimaryAdmin();
     }
 
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow delete: if isPrimaryAdmin();
     }
   }
 }

@@ -10,6 +10,7 @@
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["PRIMARY_ADMIN", "SUB_ADMIN", "TEACHER", "PARENT", "STUDENT"] },
+        "status": { "type": "string", "enum": ["Active", "Inactive"], "default": "Active" },
         "avatar": { "type": "string" },
         "gender": { "type": "string", "enum": ["Male", "Female"] }
       },

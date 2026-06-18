@@ -6,14 +6,15 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, Loader2 } from 'lucide-react';
+import { GraduationCap, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Role, Gender, User } from '@/lib/types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   // Registration Fields
   const [name, setName] = useState('');
@@ -51,15 +53,26 @@ export default function LoginPage() {
     if (!auth || !db) return;
     
     setLoading(true);
+    setError(null);
     try {
       if (mode === 'login') {
-        await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        
+        // Check if user is deactivated
+        const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
+        if (userDoc.exists() && userDoc.data().status === 'Inactive') {
+          setError("Your account has been deactivated. Please contact the administrator.");
+          await auth.signOut();
+          setLoading(false);
+          return;
+        }
+
         toast({ title: "Welcome back!", description: "Successfully signed in." });
         router.push('/dashboard');
       } else {
         // Signup
         if (!name) {
-          toast({ variant: "destructive", title: "Error", description: "Please enter your name." });
+          setError("Please enter your name.");
           setLoading(false);
           return;
         }
@@ -67,11 +80,7 @@ export default function LoginPage() {
       }
     } catch (error: any) {
       console.error("Auth error:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: error.message || "Authentication failed.",
-      });
+      setError(error.message || "Authentication failed.");
       setLoading(false);
     }
   };
@@ -89,6 +98,7 @@ export default function LoginPage() {
         name,
         email: email.toLowerCase(),
         role: finalRole,
+        status: 'Active',
         gender: finalRole === 'STUDENT' ? gender : undefined,
         phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? phone : undefined,
         address: finalRole === 'PARENT' ? address : undefined,
@@ -125,7 +135,7 @@ export default function LoginPage() {
       toast({ title: "Account Created", description: `Your profile as ${finalRole.replace('_', ' ')} has been set up.` });
       router.push('/dashboard');
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Signup Error", description: error.message });
+      setError(error.message);
       setLoading(false);
     }
   };
@@ -160,6 +170,14 @@ export default function LoginPage() {
         
         <form onSubmit={handleAuth}>
           <CardContent className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -264,7 +282,10 @@ export default function LoginPage() {
               {loading ? <Loader2 className="animate-spin mr-2" /> : null}
               {mode === 'login' ? "Login" : "Register Profile"}
             </Button>
-            <Button variant="ghost" className="w-full" type="button" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
+            <Button variant="ghost" className="w-full" type="button" onClick={() => {
+              setMode(mode === 'login' ? 'signup' : 'login');
+              setError(null);
+            }}>
               {mode === 'login' ? "New user? Create an account" : "Already have an account? Login"}
             </Button>
           </CardFooter>

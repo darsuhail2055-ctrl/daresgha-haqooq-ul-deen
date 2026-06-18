@@ -11,7 +11,9 @@
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["PRIMARY_ADMIN", "SUB_ADMIN", "TEACHER", "PARENT", "STUDENT"] },
         "avatar": { "type": "string" },
-        "gender": { "type": "string", "enum": ["Male", "Female"] }
+        "gender": { "type": "string", "enum": ["Male", "Female"] },
+        "faceData": { "type": "string", "description": "Base64 encoded face enrollment image." },
+        "isFaceEnrolled": { "type": "boolean" }
       },
       "required": ["id", "name", "email", "role"]
     },
@@ -27,7 +29,9 @@
         "className": { "type": "string" },
         "section": { "type": "string" },
         "parentId": { "type": "string" },
-        "gender": { "type": "string", "enum": ["Male", "Female"] }
+        "gender": { "type": "string", "enum": ["Male", "Female"] },
+        "faceData": { "type": "string" },
+        "isFaceEnrolled": { "type": "boolean" }
       },
       "required": ["id", "name", "rollNumber", "className", "section", "gender"]
     },

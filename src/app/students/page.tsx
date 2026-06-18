@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Loader2, BookOpen, Link as LinkIcon, Users } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Loader2, BookOpen, Link as LinkIcon, Users, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -224,6 +224,17 @@ export default function StudentsPage() {
                                 <div className="flex items-center gap-2">
                                   <Badge variant="secondary" className="w-fit text-[10px] px-1.5 py-0">{student.className}</Badge>
                                   <Badge variant="outline" className="w-fit text-[10px] px-1.5 py-0">{student.gender}</Badge>
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                  {student.isFaceEnrolled ? (
+                                    <span className="flex items-center gap-1 text-green-600 text-[9px] font-black uppercase">
+                                      <ShieldCheck size={10} /> Face Enrolled
+                                    </span>
+                                  ) : (
+                                    <span className="flex items-center gap-1 text-amber-600 text-[9px] font-black uppercase">
+                                      <ShieldAlert size={10} /> No Face Data
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               {student.parentId && (

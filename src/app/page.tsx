@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle, Link as LinkIcon, Search } from 'lucide-react';
+import { Loader2, AlertCircle, Link as LinkIcon } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, getDoc, collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
@@ -89,14 +89,12 @@ export default function LoginPage() {
   const finalizeSignup = async () => {
     if (!auth || !db) return;
     try {
-      // 1. Create the Auth user first so we have a UID and are signed in for subsequent lookups/writes
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
 
       let linkedStudentId: string | null = null;
 
-      // 2. Parent Linking Logic
       if (finalRole === 'PARENT') {
         try {
           if (targetRollNumber || targetStudentName) {
@@ -116,11 +114,9 @@ export default function LoginPage() {
           }
         } catch (linkError) {
           console.error("Automatic linking failed during signup:", linkError);
-          // Proceed without link if it fails to avoid blocking account creation
         }
       }
 
-      // 3. Commit profile and role-specific data via batch
       const batch = writeBatch(db);
 
       const userProfile: User = {
@@ -284,9 +280,6 @@ export default function LoginPage() {
                           className="h-10"
                         />
                       </div>
-                      <p className="text-[10px] text-muted-foreground italic mt-2">
-                        Linking is optional but required to view your child's records.
-                      </p>
                     </div>
                   )}
 

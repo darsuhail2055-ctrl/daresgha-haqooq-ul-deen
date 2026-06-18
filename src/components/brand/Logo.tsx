@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -13,58 +12,45 @@ interface LogoProps {
 
 export function Logo({ className, showText = true, creditClassName, size = 48 }: LogoProps) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    <div className={cn("flex items-center gap-4", className)}>
       <div className="relative" style={{ width: size, height: size }}>
         <svg
           viewBox="0 0 100 100"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full h-full drop-shadow-sm"
+          className="w-full h-full drop-shadow-[0_0_15px_rgba(255,0,0,0.3)]"
         >
-          {/* Shield Base (Security) */}
+          {/* Shield Base (Institutional Integrity) */}
           <path
             d="M50 5L15 20V45C15 65 30 85 50 95C70 85 85 65 85 45V20L50 5Z"
             fill="currentColor"
             className="text-primary"
           />
-          {/* School Building Outline (Institution) */}
-          <path
-            d="M35 60H65V75H35V60ZM40 65V70H45V65H40ZM55 65V70H60V65H55Z"
-            fill="white"
-            fillOpacity="0.4"
-          />
           {/* Open Book (Knowledge) */}
           <path
-            d="M30 40C30 38 32 36 34 36H50V58H34C31 58 30 56 30 54V40Z"
+            d="M30 42C30 40 32 38 34 38H50V56H34C31 56 30 54 30 52V42Z"
             fill="white"
           />
           <path
-            d="M70 40C70 38 68 36 66 36H50V58H66C69 58 70 56 70 54V40Z"
+            d="M70 42C70 40 68 38 66 38H50V56H66C69 56 70 54 70 52V42Z"
             fill="white"
-            fillOpacity="0.9"
+            fillOpacity="0.85"
           />
           {/* Graduation Cap (Achievement) */}
           <path
-            d="M50 22L25 32L50 42L75 32L50 22Z"
+            d="M50 24L25 34L50 44L75 34L50 24Z"
             fill="white"
           />
-          <path
-            d="M70 34V45"
-            stroke="white"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle cx="70" cy="46" r="2" fill="white" />
         </svg>
       </div>
       
       {showText && (
         <div className="flex flex-col">
-          <span className="font-extrabold text-xl tracking-tight leading-none text-primary">
-            School Management System
+          <span className="font-black text-2xl tracking-tighter leading-none text-white uppercase italic">
+            Scholar<span className="text-primary">Lite</span>
           </span>
-          <span className={cn("text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground mt-1", creditClassName)}>
-            Developer Dar Suhail Ashraf
+          <span className={cn("text-[10px] font-black uppercase tracking-[0.25em] text-muted-foreground mt-1.5 opacity-60", creditClassName)}>
+            Dev Dar Suhail Ashraf
           </span>
         </div>
       )}

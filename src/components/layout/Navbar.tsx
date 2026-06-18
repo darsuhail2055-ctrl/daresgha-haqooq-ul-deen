@@ -15,7 +15,6 @@ import {
   Heart,
   ShieldAlert,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Role } from '@/lib/types';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -68,13 +67,13 @@ export function AppSidebar({ role }: { role: Role }) {
   );
 
   return (
-    <Sidebar collapsible="icon" className="z-50 border-r bg-card">
-      <SidebarHeader className="p-4">
+    <Sidebar collapsible="icon" className="z-50 border-r bg-card shadow-2xl">
+      <SidebarHeader className="p-6">
         <Logo size={32} showText={false} />
       </SidebarHeader>
 
-      <SidebarContent className="px-2">
-        <SidebarMenu>
+      <SidebarContent className="px-3">
+        <SidebarMenu className="gap-2">
           {filteredItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
@@ -82,15 +81,20 @@ export function AppSidebar({ role }: { role: Role }) {
                 isActive={pathname === item.href}
                 tooltip={item.label}
                 className={cn(
-                  'h-11 rounded-xl transition-all font-black uppercase tracking-tight',
+                  'h-12 rounded-xl transition-all font-bold uppercase tracking-wide text-xs px-4',
                   pathname === item.href
-                    ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20'
-                    : 'text-muted-foreground hover:bg-muted'
+                    ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/40'
+                    : 'text-muted-foreground hover:bg-white/5 hover:text-white'
                 )}
                 onClick={() => setOpenMobile(false)}
               >
-                <Link href={item.href} className="flex items-center gap-3">
-                  {item.icon}
+                <Link href={item.href} className="flex items-center gap-4">
+                  <div className={cn(
+                    "transition-colors",
+                    pathname === item.href ? "text-white" : "text-muted-foreground group-hover:text-primary"
+                  )}>
+                    {item.icon}
+                  </div>
                   <span>{item.label}</span>
                 </Link>
               </SidebarMenuButton>
@@ -99,12 +103,12 @@ export function AppSidebar({ role }: { role: Role }) {
         </SidebarMenu>
       </SidebarContent>
 
-      <SidebarFooter className="p-4 border-t space-y-4">
-        <div className="px-2 py-2 bg-muted/30 rounded-lg text-center group-data-[collapsible=icon]:hidden">
-          <p className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground">
-            System developed by
+      <SidebarFooter className="p-6 border-t border-white/5 space-y-6">
+        <div className="px-3 py-3 bg-white/5 rounded-xl text-center group-data-[collapsible=icon]:hidden border border-white/5">
+          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
+            Institutional Dev
           </p>
-          <p className="text-[10px] font-bold text-primary mt-0.5">
+          <p className="text-[10px] font-bold text-primary mt-1">
             Dar Suhail Ashraf
           </p>
         </div>
@@ -112,7 +116,7 @@ export function AppSidebar({ role }: { role: Role }) {
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={handleLogout}
-              className="h-11 rounded-xl text-muted-foreground hover:text-destructive gap-3 font-black uppercase tracking-tighter text-xs"
+              className="h-12 rounded-xl text-muted-foreground hover:text-primary gap-4 font-bold uppercase tracking-widest text-[10px] transition-colors hover:bg-white/5"
               tooltip="Sign Out"
             >
               <LogOut size={18} />
@@ -132,21 +136,23 @@ export function MobileNav({ role }: { role: Role }) {
     .slice(0, 5);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border flex justify-around md:hidden z-50 py-2 h-16 safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 bg-background/80 backdrop-blur-2xl border-t border-white/5 flex justify-around md:hidden z-50 py-3 h-20 safe-area-bottom shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
       {filteredItems.map((item) => (
-        <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1 px-2">
+        <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1.5 px-3 group">
           <div
             className={cn(
-              'p-1.5 rounded-lg transition-all',
-              pathname === item.href ? 'text-primary scale-110' : 'text-muted-foreground opacity-60'
+              'p-2 rounded-xl transition-all duration-300',
+              pathname === item.href 
+                ? 'text-primary bg-primary/10 scale-110 shadow-lg shadow-primary/10' 
+                : 'text-muted-foreground group-hover:text-white'
             )}
           >
             {item.icon}
           </div>
           <span
             className={cn(
-              'text-[9px] font-black uppercase tracking-tight',
-              pathname === item.href ? 'text-primary' : 'text-muted-foreground opacity-60'
+              'text-[10px] font-bold uppercase tracking-tight transition-colors',
+              pathname === item.href ? 'text-primary' : 'text-muted-foreground'
             )}
           >
             {item.label}

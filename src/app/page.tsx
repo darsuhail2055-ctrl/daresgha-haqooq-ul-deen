@@ -6,14 +6,14 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, Link as LinkIcon, Search } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, collection, query, where, getDocs, writeBatch, arrayUnion } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Role, Gender, User } from '@/lib/types';
+import { Role, Gender, User, Student } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Logo } from '@/components/brand/Logo';
 
@@ -37,6 +37,10 @@ export default function LoginPage() {
   const [className, setClassName] = useState('');
   const [rollNumber, setRollNumber] = useState('');
 
+  // Parent Linking Fields
+  const [targetRollNumber, setTargetRollNumber] = useState('');
+  const [targetStudentName, setTargetStudentName] = useState('');
+
   const router = useRouter();
   const auth = useAuth();
   const db = useFirestore();
@@ -58,8 +62,6 @@ export default function LoginPage() {
     try {
       if (mode === 'login') {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        
-        // Check if user is deactivated
         const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
         if (userDoc.exists() && userDoc.data().status === 'Inactive') {
           setError("Your account has been deactivated. Please contact the administrator.");
@@ -67,11 +69,9 @@ export default function LoginPage() {
           setLoading(false);
           return;
         }
-
         toast({ title: "Welcome back!", description: "Successfully signed in." });
         router.push('/dashboard');
       } else {
-        // Signup
         if (!name) {
           setError("Please enter your name.");
           setLoading(false);
@@ -89,11 +89,47 @@ export default function LoginPage() {
   const finalizeSignup = async () => {
     if (!auth || !db) return;
     try {
+      let linkedStudentId: string | null = null;
+
+      // Parent Linking Logic
+      if (role === 'PARENT') {
+        if (!targetRollNumber && !targetStudentName) {
+          setError("Parents must provide either a Roll Number or Student Name to link their account.");
+          setLoading(false);
+          return;
+        }
+
+        const studentsRef = collection(db, 'students');
+        let studentQuery;
+
+        if (targetRollNumber) {
+          studentQuery = query(studentsRef, where('rollNumber', '==', targetRollNumber));
+        } else {
+          studentQuery = query(studentsRef, where('name', '==', targetStudentName));
+        }
+
+        const querySnapshot = await getDocs(studentQuery);
+        if (querySnapshot.empty) {
+          setError(`No student found matching ${targetRollNumber ? 'Roll Number: ' + targetRollNumber : 'Name: ' + targetStudentName}. Please verify details.`);
+          setLoading(false);
+          return;
+        }
+
+        if (querySnapshot.size > 1 && !targetRollNumber) {
+          setError("Multiple students found with that name. Please provide a Roll Number for precise identification.");
+          setLoading(false);
+          return;
+        }
+
+        linkedStudentId = querySnapshot.docs[0].id;
+      }
+
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
-      
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
       
+      const batch = writeBatch(db);
+
       const userProfile: User = {
         id: firebaseUser.uid,
         name,
@@ -107,13 +143,13 @@ export default function LoginPage() {
         qualification: finalRole === 'TEACHER' ? qualification : undefined,
         className: finalRole === 'STUDENT' ? className : undefined,
         rollNumber: finalRole === 'STUDENT' ? rollNumber : undefined,
-        studentIds: [],
+        studentIds: linkedStudentId ? [linkedStudentId] : [],
       };
 
-      await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
+      batch.set(doc(db, 'users', firebaseUser.uid), userProfile);
 
       if (finalRole === 'STUDENT') {
-        await setDoc(doc(db, 'students', firebaseUser.uid), {
+        batch.set(doc(db, 'students', firebaseUser.uid), {
           id: firebaseUser.uid,
           name,
           email: email.toLowerCase(),
@@ -123,17 +159,29 @@ export default function LoginPage() {
           section: 'A',
         });
       } else if (finalRole === 'PARENT') {
-        await setDoc(doc(db, 'parents', firebaseUser.uid), {
+        batch.set(doc(db, 'parents', firebaseUser.uid), {
           id: firebaseUser.uid,
           name,
           email: email.toLowerCase(),
           phone,
           address,
-          studentIds: [],
+          studentIds: linkedStudentId ? [linkedStudentId] : [],
         });
+
+        if (linkedStudentId) {
+          batch.update(doc(db, 'students', linkedStudentId), {
+            parentId: firebaseUser.uid
+          });
+        }
       }
 
-      toast({ title: "Account Created", description: `Your profile as ${finalRole.replace('_', ' ')} has been set up.` });
+      await batch.commit();
+      toast({ 
+        title: "Account Created", 
+        description: linkedStudentId 
+          ? `Successfully linked to your child's records.` 
+          : `Your profile as ${finalRole.replace('_', ' ')} has been set up.` 
+      });
       router.push('/dashboard');
     } catch (error: any) {
       setError(error.message);
@@ -142,11 +190,7 @@ export default function LoginPage() {
   };
 
   if (userLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={40} />
-      </div>
-    );
+    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin text-primary" size={40} /></div>;
   }
 
   return (
@@ -155,9 +199,7 @@ export default function LoginPage() {
         <Logo size={80} showText={false} />
         <div className="space-y-1">
           <h1 className="text-4xl font-black text-primary tracking-tighter">School Management System</h1>
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground opacity-70">
-            Developer Dar Suhail Ashraf
-          </p>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground opacity-70">Developer Dar Suhail Ashraf</p>
         </div>
       </div>
 
@@ -176,7 +218,7 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle className="font-bold">Access Issue</AlertTitle>
+                <AlertTitle className="font-bold">Registration Issue</AlertTitle>
                 <AlertDescription className="text-xs">{error}</AlertDescription>
               </Alert>
             )}
@@ -216,33 +258,40 @@ export default function LoginPage() {
                     <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required className="h-11" />
                   </div>
 
-                  {role === 'STUDENT' && (
-                    <div className="space-y-2">
-                      <Label>Gender</Label>
-                      <RadioGroup value={gender} onValueChange={(v) => setGender(v as Gender)} className="flex gap-6 p-1">
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="Male" id="g-male" />
-                          <Label htmlFor="g-male">Male</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="Female" id="g-female" />
-                          <Label htmlFor="g-female">Female</Label>
-                        </div>
-                      </RadioGroup>
-                    </div>
-                  )}
-
                   {role === 'PARENT' && (
-                    <>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Contact Number</Label>
-                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required className="h-11" />
+                    <div className="space-y-4 p-4 rounded-xl bg-primary/5 border border-primary/20">
+                      <div className="flex items-center gap-2 mb-2">
+                        <LinkIcon size={16} className="text-primary" />
+                        <Label className="text-xs font-black uppercase text-primary">Student Linkage (Verification)</Label>
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="address">Residential Address</Label>
-                        <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} required className="h-11" />
+                        <Label htmlFor="targetRoll">Student Roll Number (Primary)</Label>
+                        <Input 
+                          id="targetRoll" 
+                          value={targetRollNumber} 
+                          onChange={(e) => setTargetRollNumber(e.target.value)} 
+                          placeholder="e.g. 101" 
+                          className="h-10"
+                        />
                       </div>
-                    </>
+                      <div className="relative py-2">
+                        <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-muted-foreground/20" /></div>
+                        <div className="relative flex justify-center text-[10px] uppercase font-bold text-muted-foreground"><span className="bg-background px-2">OR</span></div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="targetName">Student Full Name</Label>
+                        <Input 
+                          id="targetName" 
+                          value={targetStudentName} 
+                          onChange={(e) => setTargetStudentName(e.target.value)} 
+                          placeholder="e.g. Alice Johnson" 
+                          className="h-10"
+                        />
+                      </div>
+                      <p className="text-[10px] text-muted-foreground italic mt-2">
+                        Linking is required for Parents. Roll Number is preferred for accurate verification.
+                      </p>
+                    </div>
                   )}
 
                   {role === 'TEACHER' && (
@@ -255,26 +304,20 @@ export default function LoginPage() {
                         <Label htmlFor="subject">Subject Expertise</Label>
                         <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics" required className="h-11" />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="qualification">Professional Qualification</Label>
-                        <Input id="qualification" value={qualification} onChange={(e) => setQualification(e.target.value)} placeholder="e.g. M.Sc, B.Ed" required className="h-11" />
-                      </div>
                     </>
                   )}
 
                   {role === 'STUDENT' && (
-                    <>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="class">Class/Grade</Label>
-                          <Input id="class" value={className} onChange={(e) => setClassName(e.target.value)} required className="h-11" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="roll">Roll Number</Label>
-                          <Input id="roll" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required className="h-11" />
-                        </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="class">Class/Grade</Label>
+                        <Input id="class" value={className} onChange={(e) => setClassName(e.target.value)} required className="h-11" />
                       </div>
-                    </>
+                      <div className="space-y-2">
+                        <Label htmlFor="roll">Roll Number</Label>
+                        <Input id="roll" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required className="h-11" />
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>
@@ -296,12 +339,8 @@ export default function LoginPage() {
       </Card>
       
       <footer className="mt-12 text-center space-y-2 opacity-40">
-        <p className="text-[10px] font-black uppercase tracking-[0.3em]">
-          Powered by School Management System
-        </p>
-        <p className="text-[9px] font-bold">
-          All Rights Reserved &copy; {new Date().getFullYear()} Dar Suhail Ashraf
-        </p>
+        <p className="text-[10px] font-black uppercase tracking-[0.3em]">Powered by School Management System</p>
+        <p className="text-[9px] font-bold">All Rights Reserved &copy; {new Date().getFullYear()} Dar Suhail Ashraf</p>
       </footer>
     </div>
   );

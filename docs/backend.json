@@ -95,6 +95,18 @@
         "term": { "type": "string" }
       },
       "required": ["studentId", "subject", "grade"]
+    },
+    "Fee": {
+      "title": "Fee",
+      "description": "School fee records.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Paid", "Unpaid", "Overdue"] },
+        "dueDate": { "type": "string" }
+      },
+      "required": ["studentId", "amount", "status"]
     }
   },
   "auth": {
@@ -128,6 +140,10 @@
     "/grades/{gradeId}": {
       "schema": "Grade",
       "description": "Academic grades."
+    },
+    "/fees/{feeId}": {
+      "schema": "Fee",
+      "description": "Fee records."
     }
   }
 }

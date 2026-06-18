@@ -10,11 +10,11 @@ import { Button } from '@/components/ui/button';
 import { 
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
   ShieldAlert, BookOpen, Clock, ClipboardCheck,
-  Megaphone, User as UserIcon, Book, Star
+  Megaphone, User as UserIcon, Book, Star, Wallet
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
-import { User, Notice, Student, AttendanceRecord } from '@/lib/types';
+import { User, Notice, Student, AttendanceRecord, Homework, GradeRecord } from '@/lib/types';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -59,17 +59,25 @@ export default function Dashboard() {
   }, [db, isParent, profileData]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
-  const studentSelfAttendanceQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !isStudent || !user) return null;
-    return query(collection(db, 'attendance'), where('studentId', '==', user.uid), orderBy('date', 'desc'), limit(10));
-  }, [db, isStudent, user, profileData]);
-  const { data: studentSelfAttendance } = useCollection<AttendanceRecord>(studentSelfAttendanceQuery);
+  const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
-  const childAttendanceQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !isParent || !activeChildId) return null;
-    return query(collection(db, 'attendance'), where('studentId', '==', activeChildId), orderBy('date', 'desc'), limit(10));
-  }, [db, isParent, activeChildId, profileData]);
-  const { data: childAttendance } = useCollection<AttendanceRecord>(childAttendanceQuery);
+  const attendanceQuery = useMemoFirebase(() => {
+    if (!db || !profileData || !currentDisplayId) return null;
+    return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), orderBy('date', 'desc'), limit(5));
+  }, [db, currentDisplayId, profileData]);
+  const { data: attendance } = useCollection<AttendanceRecord>(attendanceQuery);
+
+  const homeworkQuery = useMemoFirebase(() => {
+    if (!db || !profileData || (!isStudent && !isParent)) return null;
+    return query(collection(db, 'homework'), orderBy('dueDate', 'asc'), limit(3));
+  }, [db, profileData, isStudent, isParent]);
+  const { data: recentHomework } = useCollection<Homework>(homeworkQuery);
+
+  const gradesQuery = useMemoFirebase(() => {
+    if (!db || !currentDisplayId) return null;
+    return query(collection(db, 'grades'), where('studentId', '==', currentDisplayId), limit(5));
+  }, [db, currentDisplayId]);
+  const { data: grades } = useCollection<any>(gradesQuery);
 
   useEffect(() => {
     if (children && children.length > 0 && !activeChildId) {
@@ -82,23 +90,11 @@ export default function Dashboard() {
     const totalStudents = students?.length || 0;
     const boysCount = students?.filter(s => s.gender === 'Male').length || 0;
     const girlsCount = students?.filter(s => s.gender === 'Female').length || 0;
-    
-    return {
-      totalStudents,
-      boysCount,
-      girlsCount,
-      totalNotices: notices?.length || 0,
-    };
+    return { totalStudents, boysCount, girlsCount, totalNotices: notices?.length || 0 };
   }, [mounted, students, notices]);
 
-  const attendanceToDisplay = isStudent ? (studentSelfAttendance || []) : (childAttendance || []);
-
   if (!mounted || userLoading || profileLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader2 className="animate-spin text-primary" size={40} />
-      </div>
-    );
+    return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" size={40} /></div>;
   }
 
   const userData = profileData;
@@ -110,12 +106,10 @@ export default function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary tracking-tight">Welcome, {userData.name}!</h1>
-            <p className="text-muted-foreground mt-1">
-              Your {userData.role.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}
-            </p>
+            <p className="text-muted-foreground mt-1">Your {userData.role.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
           </div>
-          <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5">
-            {isAdmin ? <ShieldAlert size={14} /> : <UserIcon size={14} />}
+          <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold">
+            {isAdmin ? <ShieldAlert size={14} /> : isParent ? <Heart size={14} /> : <UserIcon size={14} />}
             {userData.role.replace('_', ' ')}
           </Badge>
         </div>
@@ -130,85 +124,102 @@ export default function Dashboard() {
         )}
 
         {(isStudent || (isParent && activeChildId)) && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="md:col-span-2 border-none shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <ClipboardCheck size={20} className="text-primary" />
-                    Recent Activity
-                  </CardTitle>
-                  <CardDescription>
-                    {isParent ? `Tracking for ${children?.find(c => c.id === activeChildId)?.name}` : 'Your personal records'}
-                  </CardDescription>
-                </div>
-                {isParent && children && children.length > 1 && (
-                  <select 
-                    className="h-8 px-2 border rounded-md text-xs bg-muted/50"
-                    onChange={(e) => setActiveChildId(e.target.value)}
-                    value={activeChildId || ''}
-                  >
-                    {children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                )}
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {(attendanceToDisplay || []).length > 0 ? (attendanceToDisplay || []).map((record, i) => (
-                    <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border border-border/50">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-card flex items-center justify-center border shadow-sm">
-                           <Calendar size={16} className="text-primary" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+              <Card className="border-none shadow-sm">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg flex items-center gap-2"><ClipboardCheck size={20} className="text-primary" /> Recent Attendance</CardTitle>
+                    <CardDescription>{isParent ? `Tracking for ${children?.find(c => c.id === activeChildId)?.name}` : 'Your personal records'}</CardDescription>
+                  </div>
+                  {isParent && children && children.length > 1 && (
+                    <select 
+                      className="h-8 px-2 border rounded-md text-xs bg-muted/50 font-bold outline-none"
+                      onChange={(e) => setActiveChildId(e.target.value)}
+                      value={activeChildId || ''}
+                    >
+                      {children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {attendance && attendance.length > 0 ? attendance.map((record, i) => (
+                      <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border border-border/50">
+                        <div className="flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-lg bg-card flex items-center justify-center border shadow-sm"><Calendar size={16} className="text-primary" /></div>
+                          <div>
+                            <p className="text-sm font-bold">{record.date ? format(new Date(record.date), 'MMMM d, yyyy') : 'N/A'}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-black">{record.time || '08:00 AM'}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-bold">
-                            {record.date ? format(new Date(record.date), 'MMMM d, yyyy') : 'N/A'}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground uppercase font-black">{record.time || '08:00 AM'}</p>
-                        </div>
+                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600')}>
+                          {record.status}
+                        </Badge>
                       </div>
-                      <Badge className={cn(
-                        "text-white font-bold",
-                        record.status === 'Present' ? 'bg-green-600' : 
-                        record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600'
-                      )}>
-                        {record.status}
-                      </Badge>
+                    )) : (
+                      <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No recent attendance found.</div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-none shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2"><GraduationCap size={20} className="text-primary" /> Academic Performance</CardTitle>
+                  <CardDescription>Latest scores and results</CardDescription>
+                </CardHeader>
+                <CardContent>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {grades && grades.length > 0 ? grades.map((g, i) => (
+                        <div key={i} className="p-4 rounded-xl bg-accent/5 border border-accent/20 flex justify-between items-center">
+                          <div>
+                            <p className="text-xs font-black uppercase text-accent">{g.subject}</p>
+                            <p className="text-lg font-bold">{g.grade}%</p>
+                          </div>
+                          <Badge variant="outline" className="text-[10px]">{g.term || 'Term 1'}</Badge>
+                        </div>
+                      )) : (
+                        <div className="col-span-full py-8 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No results published yet.</div>
+                      )}
+                   </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-6">
+              <Card className="border-none shadow-sm bg-primary/5 border border-primary/20">
+                <CardHeader><CardTitle className="text-sm font-black uppercase tracking-widest text-primary">Pending Homework</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                  {recentHomework && recentHomework.length > 0 ? recentHomework.map((h, i) => (
+                    <div key={i} className="p-3 bg-white/80 backdrop-blur rounded-lg border border-primary/10 shadow-sm">
+                      <p className="text-sm font-bold text-primary">{h.subject}</p>
+                      <p className="text-[10px] text-muted-foreground line-clamp-2 mt-1">{h.description}</p>
+                      <div className="flex items-center gap-1 mt-2 text-[9px] font-black text-accent uppercase">
+                        <Clock size={10} /> Due: {h.dueDate}
+                      </div>
                     </div>
                   )) : (
-                    <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">
-                       <Clock size={32} className="mx-auto mb-2 opacity-20" />
-                       No recent activity found.
-                    </div>
+                    <div className="text-center py-6 text-muted-foreground text-xs italic">All caught up!</div>
                   )}
-                </div>
-              </CardContent>
-            </Card>
+                  <Button variant="link" className="w-full text-xs text-primary font-bold" asChild>
+                    <Link href="/homework">View All Assignments <ArrowRight size={12} className="ml-1" /></Link>
+                  </Button>
+                </CardContent>
+              </Card>
 
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg">Quick Navigator</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Button variant="outline" className="w-full justify-start gap-3 h-12 rounded-xl" asChild>
-                  <Link href="/academics"><GraduationCap size={16} /> Performance</Link>
-                </Button>
-                <Button variant="outline" className="w-full justify-start gap-3 h-12 rounded-xl" asChild>
-                  <Link href="/homework"><Book size={16} /> Assignments</Link>
-                </Button>
-                <Button variant="outline" className="w-full justify-start gap-3 h-12 rounded-xl" asChild>
-                  <Link href="/timetable"><Clock size={16} /> Class Schedule</Link>
-                </Button>
-                {isStudent && (
-                  <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-center mt-6">
-                    <Star className="mx-auto text-primary mb-2" size={24} />
-                    <p className="text-xs font-bold text-primary">Class: {userData.className || 'N/A'}</p>
-                    <p className="text-[10px] text-muted-foreground">Roll: {userData.rollNumber || 'N/A'}</p>
-                    <Badge variant="secondary" className="mt-2 text-[9px]">{userData.gender}</Badge>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              <Card className="border-none shadow-sm">
+                <CardHeader><CardTitle className="text-sm font-black uppercase tracking-widest text-muted-foreground">Finance Overview</CardTitle></CardHeader>
+                <CardContent>
+                   <div className="p-4 rounded-xl bg-muted/50 border border-border text-center">
+                     <Wallet className="mx-auto text-muted-foreground mb-2" size={24} />
+                     <p className="text-xs font-bold">Current Dues</p>
+                     <p className="text-2xl font-black text-primary">$0.00</p>
+                     <Badge variant="secondary" className="mt-2 text-[9px] font-black">ALL PAID</Badge>
+                   </div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
@@ -234,9 +245,7 @@ export default function Dashboard() {
                     <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{notice.content}</p>
                   </div>
                 )) : (
-                  <div className="text-center py-12 text-muted-foreground italic bg-muted/10 rounded-xl">
-                    No recent announcements posted.
-                  </div>
+                  <div className="text-center py-12 text-muted-foreground italic bg-muted/10 rounded-xl">No recent announcements posted.</div>
                 )}
               </CardContent>
             </Card>
@@ -252,27 +261,6 @@ export default function Dashboard() {
                 </CardContent>
               </Card>
             )}
-          </div>
-          
-          <div className="space-y-6">
-             {isParent && children && children.length > 0 && (
-               <Card className="border-none shadow-sm bg-accent/5 border border-accent/10">
-                 <CardHeader><CardTitle className="text-sm font-black uppercase tracking-widest text-accent">Family Link</CardTitle></CardHeader>
-                 <CardContent className="space-y-2">
-                   {children.map(child => (
-                     <Button 
-                       key={child.id} 
-                       variant={activeChildId === child.id ? "default" : "outline"} 
-                       className="w-full justify-start h-12"
-                       onClick={() => setActiveChildId(child.id)}
-                     >
-                       <UserIcon size={14} className="mr-2" />
-                       {child.name}
-                     </Button>
-                   ))}
-                 </CardContent>
-               </Card>
-             )}
           </div>
         </div>
       </div>

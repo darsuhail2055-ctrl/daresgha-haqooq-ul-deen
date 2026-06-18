@@ -12,7 +12,8 @@
         "role": { "type": "string", "enum": ["PRIMARY_ADMIN", "SUB_ADMIN", "TEACHER", "PARENT", "STUDENT"] },
         "status": { "type": "string", "enum": ["Active", "Inactive"], "default": "Active" },
         "avatar": { "type": "string" },
-        "gender": { "type": "string", "enum": ["Male", "Female"] }
+        "gender": { "type": "string", "enum": ["Male", "Female"] },
+        "studentIds": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["id", "name", "email", "role"]
     },
@@ -69,19 +70,31 @@
       },
       "required": ["id", "title", "content", "date", "audience"]
     },
-    "SupportMessage": {
-      "title": "Support Message",
-      "description": "Messages sent to administrators from the login page.",
+    "Homework": {
+      "title": "Homework",
+      "description": "Class assignments.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
         "subject": { "type": "string" },
-        "message": { "type": "string" },
-        "timestamp": { "type": "string", "format": "date-time" }
+        "description": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "className": { "type": "string" }
       },
-      "required": ["name", "email", "subject", "message"]
+      "required": ["id", "subject", "dueDate", "className"]
+    },
+    "Grade": {
+      "title": "Grade",
+      "description": "Student academic performance.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "subject": { "type": "string" },
+        "grade": { "type": "number" },
+        "comments": { "type": "string" },
+        "term": { "type": "string" }
+      },
+      "required": ["studentId", "subject", "grade"]
     }
   },
   "auth": {
@@ -108,9 +121,13 @@
       "schema": "Notice",
       "description": "Notice board."
     },
-    "/support_messages/{messageId}": {
-      "schema": "SupportMessage",
-      "description": "Support inquiries from users."
+    "/homework/{homeworkId}": {
+      "schema": "Homework",
+      "description": "Homework records."
+    },
+    "/grades/{gradeId}": {
+      "schema": "Grade",
+      "description": "Academic grades."
     }
   }
 }

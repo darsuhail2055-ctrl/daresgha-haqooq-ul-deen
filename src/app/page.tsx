@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2, AlertCircle, Search as SearchIcon, KeyRound, Mail } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -30,7 +30,6 @@ export default function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [isResetOpen, setIsResetOpen] = useState(false);
   
-  // Registration Fields
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('STUDENT');
   const [gender, setGender] = useState<Gender>('Male');
@@ -101,16 +100,15 @@ export default function LoginPage() {
         let q;
         if (studentSearch) {
           q = query(studentRefCol, where('rollNumber', '==', studentSearch));
-        } else if (studentNameSearch) {
+        } else {
           q = query(studentRefCol, where('name', '==', studentNameSearch));
         }
-        if (q) {
-          const studentSnap = await getDocs(q);
-          if (!studentSnap.empty) {
-            const studentDoc = studentSnap.docs[0];
-            linkedStudentIds.push(studentDoc.id);
-            batch.update(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
-          }
+        
+        const studentSnap = await getDocs(q);
+        if (!studentSnap.empty) {
+          const studentDoc = studentSnap.docs[0];
+          linkedStudentIds.push(studentDoc.id);
+          batch.update(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
         }
       }
 

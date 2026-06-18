@@ -33,6 +33,7 @@ export default function Dashboard() {
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
+  // Robust Auto-Repair System
   useEffect(() => {
     const repairProfile = async () => {
       if (!profileLoading && !profileData && user && db && !isRepairing) {

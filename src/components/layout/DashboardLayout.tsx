@@ -79,6 +79,7 @@ function Header({ user, notificationCount }: { user: User; notificationCount: nu
 export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const db = useFirestore();
 
+  // Harden the query to prevent crashes if db or user.id is null
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user?.id) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));

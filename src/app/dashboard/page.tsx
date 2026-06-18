@@ -29,9 +29,9 @@ export default function Dashboard() {
   }, []);
 
   const profileDocRef = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.uid) return null;
     return doc(db, 'users', user.uid);
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
@@ -44,19 +44,19 @@ export default function Dashboard() {
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !profileData || !isStaff) return null;
     return collection(db, 'students');
-  }, [db, isStaff, profileData]);
+  }, [db, isStaff, profileData?.id]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !profileData) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
-  }, [db, profileData]);
+  }, [db, profileData?.id]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !profileData || !isParent || !profileData.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
-  }, [db, isParent, profileData]);
+  }, [db, isParent, profileData?.id, profileData?.studentIds]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
@@ -64,13 +64,13 @@ export default function Dashboard() {
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !profileData || !currentDisplayId) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), orderBy('date', 'desc'), limit(5));
-  }, [db, currentDisplayId, profileData]);
+  }, [db, currentDisplayId, profileData?.id]);
   const { data: attendance } = useCollection<AttendanceRecord>(attendanceQuery);
 
   const homeworkQuery = useMemoFirebase(() => {
     if (!db || !profileData || (!isStudent && !isParent)) return null;
     return query(collection(db, 'homework'), orderBy('dueDate', 'asc'), limit(3));
-  }, [db, profileData, isStudent, isParent]);
+  }, [db, profileData?.id, isStudent, isParent]);
   const { data: recentHomework } = useCollection<Homework>(homeworkQuery);
 
   const gradesQuery = useMemoFirebase(() => {

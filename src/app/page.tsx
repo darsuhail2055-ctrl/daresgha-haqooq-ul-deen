@@ -284,7 +284,7 @@ export default function LoginPage() {
                   )}
 
                   {role === 'TEACHER' && (
-                    <>
+                    <div className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="phone">Contact Number</Label>
                         <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required className="h-11" />
@@ -293,7 +293,7 @@ export default function LoginPage() {
                         <Label htmlFor="subject">Subject Expertise</Label>
                         <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics" required className="h-11" />
                       </div>
-                    </>
+                    </div>
                   )}
 
                   {role === 'STUDENT' && (

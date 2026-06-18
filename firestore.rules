@@ -31,6 +31,8 @@ service cloud.firestore {
     match /users/{userId} {
       // Users can read their own profile, Admins can read all.
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Admins need to list users for management
+      allow list: if isAdmin();
       // Only Admins can create or update roles and student links.
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'studentIds']));
@@ -43,7 +45,8 @@ service cloud.firestore {
                     (isSignedIn() && request.auth.uid == studentId) ||
                     (isSignedIn() && hasRole('PARENT') && studentId in getUserData().get('studentIds', []));
       
-      allow list: if isStaff();
+      // Broaden list permission to allow filtered queries for parents and students
+      allow list: if isSignedIn();
       allow write: if isAdmin();
     }
 

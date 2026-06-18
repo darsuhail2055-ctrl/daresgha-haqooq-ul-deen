@@ -87,19 +87,22 @@ export default function LoginPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
+      
+      // Determine final role based on institutional override
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
 
       let linkedStudentIds: string[] = [];
+      const batch = writeBatch(db);
 
       // Automatic Parent-Student Linking
       if (finalRole === 'PARENT' && (studentSearch || studentNameSearch)) {
-        const studentRef = collection(db, 'students');
+        const studentRefCol = collection(db, 'students');
         let q;
         
         if (studentSearch) {
-          q = query(studentRef, where('rollNumber', '==', studentSearch));
+          q = query(studentRefCol, where('rollNumber', '==', studentSearch));
         } else if (studentNameSearch) {
-          q = query(studentRef, where('name', '==', studentNameSearch));
+          q = query(studentRefCol, where('name', '==', studentNameSearch));
         }
 
         if (q) {
@@ -107,7 +110,8 @@ export default function LoginPage() {
           if (!studentSnap.empty) {
             const studentDoc = studentSnap.docs[0];
             linkedStudentIds.push(studentDoc.id);
-            await updateDoc(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
+            // Mark the student as having this parent
+            batch.update(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
           }
         }
       }
@@ -126,11 +130,10 @@ export default function LoginPage() {
         studentIds: linkedStudentIds,
       };
 
-      // Ensure no undefined values are sent to Firestore
+      // Clean payload
       const cleanProfile = JSON.parse(JSON.stringify(userProfile));
-      await setDoc(doc(db, 'users', firebaseUser.uid), cleanProfile);
+      batch.set(doc(db, 'users', firebaseUser.uid), cleanProfile);
 
-      const batch = writeBatch(db);
       if (finalRole === 'STUDENT') {
         const studentRecord: Student = {
           id: firebaseUser.uid,
@@ -151,6 +154,7 @@ export default function LoginPage() {
           studentIds: linkedStudentIds,
         });
       }
+
       await batch.commit();
       
       toast({ title: "Account Created", description: "Institutional profile verified." });
@@ -271,16 +275,16 @@ export default function LoginPage() {
                       </div>
                       <div className="space-y-2">
                         <Label className="text-xs font-bold text-primary flex items-center gap-1">
-                          <SearchIcon size={12} /> Link Student Record (Required)
+                          <SearchIcon size={12} /> Link Student Record (Optional)
                         </Label>
                         <div className="grid grid-cols-1 gap-2">
-                          <Input id="child-roll" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Student Roll Number (Preferred)" className="h-11" />
+                          <Input id="child-roll" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Student Roll Number" className="h-11" />
                           <div className="relative flex items-center">
                             <div className="flex-grow border-t"></div>
                             <span className="px-2 text-[10px] text-muted-foreground uppercase font-black">OR</span>
                             <div className="flex-grow border-t"></div>
                           </div>
-                          <Input id="child-name" value={studentNameSearch} onChange={(e) => setStudentNameSearch(e.target.value)} placeholder="Student Full Legal Name" className="h-11" />
+                          <Input id="child-name" value={studentNameSearch} onChange={(e) => setStudentNameSearch(e.target.value)} placeholder="Student Full Name" className="h-11" />
                         </div>
                       </div>
                     </div>

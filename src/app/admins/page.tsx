@@ -13,6 +13,8 @@ import { collection, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { User, Role } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AdminsPage() {
   const { user: authUser, loading: authLoading } = useUser();
@@ -45,7 +47,11 @@ export default function AdminsPage() {
         toast({ title: "Role Updated", description: `User role changed to ${targetRole.replace('_', ' ')}.` });
       })
       .catch((err) => {
-        toast({ variant: "destructive", title: "Update Failed", description: err.message });
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: userRef.path,
+          operation: 'update',
+          requestResourceData: { role: targetRole }
+        }));
       })
       .finally(() => setUpdatingId(null));
   };
@@ -55,10 +61,19 @@ export default function AdminsPage() {
       toast({ variant: "destructive", title: "Access Denied", description: "Primary Admins cannot be deleted." });
       return;
     }
-    if (!db || !confirm("Are you sure? This will remove the user profile from the database.")) return;
+    if (!db || !confirm("Are you sure? This will permanently remove the user profile from the database.")) return;
     
-    deleteDoc(doc(db, 'users', userId))
-      .then(() => toast({ title: "User Removed" }));
+    const userRef = doc(db, 'users', userId);
+    deleteDoc(userRef)
+      .then(() => {
+        toast({ title: "User Removed", description: "The profile has been deleted." });
+      })
+      .catch((err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: userRef.path,
+          operation: 'delete'
+        }));
+      });
   };
 
   if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;

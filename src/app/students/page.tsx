@@ -111,7 +111,6 @@ export default function StudentsPage() {
     const promises = [
       updateDoc(studentRef, { parentId: selectedParentId }),
       updateDoc(parentRef, { studentIds: arrayUnion(linkingStudent.id) }),
-      // Use setDoc with merge: true for the user document to ensure it exists and has studentIds
       setDoc(parentUserRef, { studentIds: arrayUnion(linkingStudent.id), role: 'PARENT' }, { merge: true })
     ];
 
@@ -121,8 +120,7 @@ export default function StudentsPage() {
         setIsLinkDialogOpen(false);
       })
       .catch((err) => {
-        console.error("Linking error:", err);
-        toast({ variant: "destructive", title: "Linking Failed", description: err.message || "An unexpected error occurred." });
+        toast({ variant: "destructive", title: "Linking Failed", description: err.message });
       })
       .finally(() => setSaving(false));
   };

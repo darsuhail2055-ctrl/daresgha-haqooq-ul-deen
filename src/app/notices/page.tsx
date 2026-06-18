@@ -6,10 +6,10 @@ import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Megaphone, Plus, Calendar, User, Search, Loader2 } from 'lucide-react';
+import { Megaphone, Plus, Calendar, User, Search, Loader2, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { collection, query, orderBy, doc, setDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Notice, User as UserType } from '@/lib/types';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -85,6 +85,24 @@ export default function NoticesPage() {
       .finally(() => setSaving(false));
   };
 
+  const handleDeleteNotice = (noticeId: string) => {
+    if (!db || !isAdmin) return;
+    if (!confirm("Are you sure you want to delete this announcement?")) return;
+
+    const docRef = doc(db, 'notices', noticeId);
+    deleteDoc(docRef)
+      .then(() => {
+        toast({ title: "Notice Deleted" });
+      })
+      .catch(async (err) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  };
+
   if (!user) return null;
   const displayUser = profileData as UserType || { role: 'STUDENT' };
 
@@ -124,9 +142,9 @@ export default function NoticesPage() {
             </div>
           ) : filteredNotices.length > 0 ? (
             filteredNotices.map((notice) => (
-              <Card key={notice.id} className="border-none shadow-sm hover:shadow-md transition-all">
+              <Card key={notice.id} className="border-none shadow-sm hover:shadow-md transition-all group relative">
                 <CardHeader className="flex flex-row items-start justify-between space-y-0">
-                  <div className="space-y-1">
+                  <div className="space-y-1 pr-12">
                     <CardTitle className="text-xl text-primary flex items-center gap-2">
                       <Megaphone size={20} className="text-accent" />
                       {notice.title}
@@ -139,6 +157,17 @@ export default function NoticesPage() {
                   <Badge variant="secondary" className="capitalize">
                     {Array.isArray(notice.audience) ? notice.audience.join(', ') : notice.audience}
                   </Badge>
+                  
+                  {isAdmin && (
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => handleDeleteNotice(notice.id)}
+                    >
+                      <Trash2 size={18} />
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent>
                   <p className="text-foreground leading-relaxed">

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { AppSidebar, MobileNav } from './Navbar';
@@ -81,10 +82,12 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
-  }, [db, user.id]);
+  }, [db, user?.id]);
 
   const { data: notices } = useCollection<Notice>(noticesQuery);
   const notificationCount = notices?.length || 0;
+
+  if (!user) return null;
 
   return (
     <SidebarProvider>

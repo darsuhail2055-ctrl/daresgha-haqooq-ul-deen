@@ -52,6 +52,8 @@ export default function AcademicsPage() {
     );
   }
 
+  if (!profile) return null;
+
   return (
     <DashboardLayout user={profile as User}>
       <div className="max-w-4xl mx-auto space-y-8">

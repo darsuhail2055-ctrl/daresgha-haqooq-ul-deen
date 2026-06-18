@@ -24,13 +24,15 @@ export default function HomeworkPage() {
     // Admins/Teachers see all, Parents/Students filtered by class if possible
     // For MVP, we list recent homework
     return query(collection(db, 'homework'), orderBy('dueDate', 'asc'), limit(10));
-  }, [db, profile]);
+  }, [db, profile?.id]);
 
   const { data: homeworks, loading: homeworkLoading } = useCollection<Homework>(homeworkQuery);
 
   if (userLoading || profileLoading) {
     return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
   }
+
+  if (!profile) return null;
 
   return (
     <DashboardLayout user={profile as User}>

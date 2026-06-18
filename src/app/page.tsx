@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, Search as SearchIcon } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc, writeBatch, setDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, writeBatch, setDoc, query, collection, where, getDocs, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -35,6 +35,7 @@ export default function LoginPage() {
   const [className, setClassName] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
+  const [studentNameSearch, setStudentNameSearch] = useState('');
 
   const router = useRouter();
   const auth = useAuth();
@@ -91,16 +92,34 @@ export default function LoginPage() {
       let linkedStudentIds: string[] = [];
 
       // Automatic Parent-Student Linking
-      if (finalRole === 'PARENT' && studentSearch) {
+      if (finalRole === 'PARENT' && (studentSearch || studentNameSearch)) {
         const studentRef = collection(db, 'students');
-        const q = query(studentRef, where('rollNumber', '==', studentSearch));
-        const studentSnap = await getDocs(q);
+        let q;
         
-        if (!studentSnap.empty) {
-          const studentDoc = studentSnap.docs[0];
-          linkedStudentIds.push(studentDoc.id);
-          // Link student back to parent
-          await updateDoc(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
+        if (studentSearch) {
+          // Prefer Roll Number Matching
+          q = query(studentRef, where('rollNumber', '==', studentSearch));
+        } else if (studentNameSearch) {
+          // Fallback to Name Matching
+          q = query(studentRef, where('name', '==', studentNameSearch));
+        }
+
+        if (q) {
+          const studentSnap = await getDocs(q);
+          if (!studentSnap.empty) {
+            if (studentSnap.size > 1 && !studentSearch) {
+              toast({ 
+                variant: "destructive", 
+                title: "Multiple Students Found", 
+                description: "Multiple students share this name. Please provide a Roll Number for precise linking." 
+              });
+            } else {
+              const studentDoc = studentSnap.docs[0];
+              linkedStudentIds.push(studentDoc.id);
+              // Link student back to parent
+              await updateDoc(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
+            }
+          }
         }
       }
 
@@ -255,8 +274,23 @@ export default function LoginPage() {
                   {role === 'PARENT' && (
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label htmlFor="child-roll">Child's Roll Number (For Auto-Link)</Label>
-                        <Input id="child-roll" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="e.g. 101" className="h-11" />
+                        <Label htmlFor="phone">Contact Number</Label>
+                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required className="h-11" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs font-bold text-primary flex items-center gap-1">
+                          <SearchIcon size={12} /> Link Student Record (Required)
+                        </Label>
+                        <div className="grid grid-cols-1 gap-2">
+                          <Input id="child-roll" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Student Roll Number (Preferred)" className="h-11" />
+                          <div className="relative flex items-center">
+                            <div className="flex-grow border-t"></div>
+                            <span className="px-2 text-[10px] text-muted-foreground uppercase font-black">OR</span>
+                            <div className="flex-grow border-t"></div>
+                          </div>
+                          <Input id="child-name" value={studentNameSearch} onChange={(e) => setStudentNameSearch(e.target.value)} placeholder="Student Full Legal Name" className="h-11" />
+                        </div>
+                        <p className="text-[10px] text-muted-foreground italic">Provide either a Roll Number or Full Name to establish a verified link to your child's record.</p>
                       </div>
                     </div>
                   )}
@@ -286,8 +320,4 @@ export default function LoginPage() {
       </Card>
     </div>
   );
-}
-
-function updateDoc(arg0: any, arg1: { parentId: string; }) {
-  throw new Error('Function not implemented.');
 }

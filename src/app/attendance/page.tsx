@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, Clock, CalendarIcon, Loader2, AlertCircle, PieChart } from 'lucide-react';
+import { CalendarIcon, Loader2, PieChart } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -38,7 +38,6 @@ export default function AttendancePage() {
   const isParent = profileData?.role === 'PARENT';
   const isStudent = profileData?.role === 'STUDENT';
 
-  // Only fetch relevant students based on role
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !profileData) return null;
     if (isStaff) return collection(db, 'students');
@@ -100,7 +99,7 @@ export default function AttendancePage() {
   };
 
   const handleSaveAttendance = () => {
-    if (!db || !isAdmin) return;
+    if (!db || !isStaff) return;
     setSaving(true);
     
     const time = format(new Date(), "HH:mm");
@@ -166,7 +165,7 @@ export default function AttendancePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <PieChart size={20} className="text-primary" />
-              {isAdmin ? "Mark Attendance" : "Attendance Records"}
+              {isStaff ? "Mark Attendance" : "Attendance Records"}
             </CardTitle>
             <CardDescription>Records for {format(date, "MMMM d, yyyy")}</CardDescription>
           </CardHeader>
@@ -182,7 +181,7 @@ export default function AttendancePage() {
                         <TableHead>Student Name</TableHead>
                         <TableHead>Roll No.</TableHead>
                         <TableHead>Status</TableHead>
-                        {isAdmin && <TableHead className="text-right">Action</TableHead>}
+                        {isStaff && <TableHead className="text-right">Action</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -202,7 +201,7 @@ export default function AttendancePage() {
                               </Badge>
                             ) : <span className="text-muted-foreground text-xs italic">Not Marked</span>}
                           </TableCell>
-                          {isAdmin && (
+                          {isStaff && (
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1">
                                 {['Present', 'Absent', 'Late'].map((s) => (
@@ -230,7 +229,7 @@ export default function AttendancePage() {
                     </TableBody>
                   </Table>
                 </div>
-                {isAdmin && visibleStudents.length > 0 && (
+                {isStaff && visibleStudents.length > 0 && (
                   <div className="mt-6 flex justify-end">
                     <Button onClick={handleSaveAttendance} disabled={saving} className="bg-primary hover:bg-primary/90 font-bold px-8">
                       {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}

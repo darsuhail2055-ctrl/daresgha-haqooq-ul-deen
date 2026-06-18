@@ -126,6 +126,7 @@ export default function LoginPage() {
         studentIds: linkedStudentIds,
       };
 
+      // Clean undefined values
       const cleanProfile = JSON.parse(JSON.stringify(userProfile));
       batch.set(doc(db, 'users', firebaseUser.uid), cleanProfile);
 

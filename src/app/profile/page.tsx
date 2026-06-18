@@ -10,11 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { UserCircle, Mail, Shield, Save, Loader2, Image as ImageIcon } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { User } from '@/lib/types';
+import { User, Gender } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 export default function ProfilePage() {
   const { user } = useUser();
@@ -33,6 +34,7 @@ export default function ProfilePage() {
     email: '',
     role: '',
     avatar: '',
+    gender: 'Male' as Gender,
   });
   const [saving, setSaving] = useState(false);
 
@@ -43,6 +45,7 @@ export default function ProfilePage() {
         email: userData.email || '',
         role: userData.role || 'STUDENT',
         avatar: userData.avatar || '',
+        gender: userData.gender || 'Male',
       });
     } else if (user) {
       setFormData(prev => ({ ...prev, email: user.email || '' }));
@@ -54,10 +57,11 @@ export default function ProfilePage() {
     setSaving(true);
     
     const docRef = doc(db, 'users', user.uid);
-    const payload = {
+    // Use JSON cleanup to avoid undefined values
+    const payload = JSON.parse(JSON.stringify({
       ...formData,
       id: user.uid,
-    };
+    }));
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
@@ -121,6 +125,21 @@ export default function ProfilePage() {
                       className="border-primary/10"
                     />
                   </div>
+                  {formData.role === 'STUDENT' && (
+                    <div className="grid gap-2">
+                      <Label>Gender</Label>
+                      <RadioGroup value={formData.gender as string} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-4">
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="Male" id="prof-g-boy" />
+                          <Label htmlFor="prof-g-boy">Boy</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="Female" id="prof-g-girl" />
+                          <Label htmlFor="prof-g-girl">Girl</Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                  )}
                   <div className="grid gap-2">
                     <Label htmlFor="avatar">Profile Picture URL</Label>
                     <div className="relative">

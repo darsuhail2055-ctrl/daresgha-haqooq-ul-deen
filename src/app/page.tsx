@@ -97,28 +97,17 @@ export default function LoginPage() {
         let q;
         
         if (studentSearch) {
-          // Prefer Roll Number Matching
           q = query(studentRef, where('rollNumber', '==', studentSearch));
         } else if (studentNameSearch) {
-          // Fallback to Name Matching
           q = query(studentRef, where('name', '==', studentNameSearch));
         }
 
         if (q) {
           const studentSnap = await getDocs(q);
           if (!studentSnap.empty) {
-            if (studentSnap.size > 1 && !studentSearch) {
-              toast({ 
-                variant: "destructive", 
-                title: "Multiple Students Found", 
-                description: "Multiple students share this name. Please provide a Roll Number for precise linking." 
-              });
-            } else {
-              const studentDoc = studentSnap.docs[0];
-              linkedStudentIds.push(studentDoc.id);
-              // Link student back to parent
-              await updateDoc(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
-            }
+            const studentDoc = studentSnap.docs[0];
+            linkedStudentIds.push(studentDoc.id);
+            await updateDoc(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
           }
         }
       }
@@ -129,33 +118,36 @@ export default function LoginPage() {
         email: email.toLowerCase(),
         role: finalRole,
         status: 'Active',
-        gender: finalRole === 'STUDENT' ? gender : undefined,
-        phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? phone : undefined,
-        subject: finalRole === 'TEACHER' ? subject : undefined,
-        className: finalRole === 'STUDENT' ? className : undefined,
-        rollNumber: finalRole === 'STUDENT' ? rollNumber : undefined,
+        gender: finalRole === 'STUDENT' ? (gender || 'Male') : null,
+        phone: (finalRole === 'TEACHER' || finalRole === 'PARENT') ? (phone || null) : null,
+        subject: finalRole === 'TEACHER' ? (subject || null) : null,
+        className: finalRole === 'STUDENT' ? (className || null) : null,
+        rollNumber: finalRole === 'STUDENT' ? (rollNumber || null) : null,
         studentIds: linkedStudentIds,
       };
 
-      await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
+      // Ensure no undefined values are sent to Firestore
+      const cleanProfile = JSON.parse(JSON.stringify(userProfile));
+      await setDoc(doc(db, 'users', firebaseUser.uid), cleanProfile);
 
       const batch = writeBatch(db);
       if (finalRole === 'STUDENT') {
-        batch.set(doc(db, 'students', firebaseUser.uid), {
+        const studentRecord: Student = {
           id: firebaseUser.uid,
           name,
           email: email.toLowerCase(),
           className,
           rollNumber,
-          gender,
+          gender: gender || 'Male',
           section: 'A',
-        });
+        };
+        batch.set(doc(db, 'students', firebaseUser.uid), studentRecord);
       } else if (finalRole === 'PARENT') {
         batch.set(doc(db, 'parents', firebaseUser.uid), {
           id: firebaseUser.uid,
           name,
           email: email.toLowerCase(),
-          phone,
+          phone: phone || null,
           studentIds: linkedStudentIds,
         });
       }
@@ -247,7 +239,7 @@ export default function LoginPage() {
                     <>
                       <div className="space-y-2">
                         <Label>Gender</Label>
-                        <RadioGroup value={gender} onValueChange={(v) => setGender(v as Gender)} className="flex gap-4">
+                        <RadioGroup value={gender as string} onValueChange={(v) => setGender(v as Gender)} className="flex gap-4">
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="Male" id="g-boy" />
                             <Label htmlFor="g-boy">Boy</Label>
@@ -290,7 +282,6 @@ export default function LoginPage() {
                           </div>
                           <Input id="child-name" value={studentNameSearch} onChange={(e) => setStudentNameSearch(e.target.value)} placeholder="Student Full Legal Name" className="h-11" />
                         </div>
-                        <p className="text-[10px] text-muted-foreground italic">Provide either a Roll Number or Full Name to establish a verified link to your child's record.</p>
                       </div>
                     </div>
                   )}

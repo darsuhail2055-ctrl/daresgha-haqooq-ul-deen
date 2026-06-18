@@ -3,7 +3,7 @@ export type Role = 'PRIMARY_ADMIN' | 'SUB_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDE
 
 export type UserStatus = 'Active' | 'Inactive';
 
-export type Gender = 'Male' | 'Female';
+export type Gender = 'Male' | 'Female' | null;
 
 export interface User {
   id: string;

@@ -87,15 +87,21 @@ export default function StudentsPage() {
 
   const handleSave = () => {
     if (!db || !isAdmin) return;
-    if (!formData.name || !formData.className) {
-      toast({ variant: "destructive", title: "Error", description: "Name and Class are mandatory." });
+    if (!formData.name || !formData.className || !formData.gender) {
+      toast({ variant: "destructive", title: "Error", description: "Name, Class, and Gender are mandatory." });
       return;
     }
 
     setSaving(true);
     const studentId = editingStudent?.id || `s_${Date.now()}`;
     const docRef = doc(db, 'students', studentId);
-    const payload = { ...formData, id: studentId } as Student;
+    
+    // Clean payload of any undefined values
+    const payload = JSON.parse(JSON.stringify({
+      ...formData,
+      id: studentId,
+      gender: formData.gender || 'Male'
+    })) as Student;
 
     setDoc(docRef, payload, { merge: true })
       .then(() => {
@@ -257,7 +263,7 @@ export default function StudentsPage() {
             </div>
             <div className="grid gap-2">
               <Label>Gender</Label>
-              <RadioGroup value={formData.gender as Gender} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-4">
+              <RadioGroup value={formData.gender as string} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-4">
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Male" id="edit-g-boy" />
                   <Label htmlFor="edit-g-boy">Boy</Label>

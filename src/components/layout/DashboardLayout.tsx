@@ -1,4 +1,3 @@
-
 'use client';
 
 import { AppSidebar, MobileNav } from './Navbar';
@@ -79,7 +78,7 @@ function Header({ user, notificationCount }: { user: User; notificationCount: nu
 export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const db = useFirestore();
 
-  // Harden the query to prevent crashes if db or user.id is null
+  // Defensive memoization to prevent runtime crashes if user is null
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user?.id) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
@@ -88,7 +87,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const { data: notices } = useCollection<Notice>(noticesQuery);
   const notificationCount = notices?.length || 0;
 
-  if (!user) return null;
+  if (!user) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
 
   return (
     <SidebarProvider>

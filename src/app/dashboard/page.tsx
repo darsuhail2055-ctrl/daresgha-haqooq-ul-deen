@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -14,19 +13,14 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where } from 'firebase/firestore';
-import { User, Notice, Student, AttendanceRecord, Homework, GradeRecord } from '@/lib/types';
+import { User, Notice, Student, AttendanceRecord, Homework } from '@/lib/types';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
   const db = useFirestore();
-  const [mounted, setMounted] = useState(false);
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const profileDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -42,35 +36,35 @@ export default function Dashboard() {
   const isStudent = profileData?.role === 'STUDENT';
 
   const studentsQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !isStaff) return null;
+    if (!db || !isStaff) return null;
     return collection(db, 'students');
-  }, [db, isStaff, profileData?.id]);
+  }, [db, isStaff]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {
-    if (!db || !profileData) return null;
+    if (!db) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
-  }, [db, profileData?.id]);
+  }, [db]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !isParent || !profileData.studentIds?.length) return null;
+    if (!db || !isParent || !profileData?.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
-  }, [db, isParent, profileData?.id, profileData?.studentIds]);
+  }, [db, isParent, profileData?.studentIds]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
   const attendanceQuery = useMemoFirebase(() => {
-    if (!db || !profileData || !currentDisplayId) return null;
+    if (!db || !currentDisplayId) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), orderBy('date', 'desc'), limit(5));
-  }, [db, currentDisplayId, profileData?.id]);
+  }, [db, currentDisplayId]);
   const { data: attendance } = useCollection<AttendanceRecord>(attendanceQuery);
 
   const homeworkQuery = useMemoFirebase(() => {
-    if (!db || !profileData || (!isStudent && !isParent)) return null;
+    if (!db || (!isStudent && !isParent)) return null;
     return query(collection(db, 'homework'), orderBy('dueDate', 'asc'), limit(3));
-  }, [db, profileData?.id, isStudent, isParent]);
+  }, [db, isStudent, isParent]);
   const { data: recentHomework } = useCollection<Homework>(homeworkQuery);
 
   const gradesQuery = useMemoFirebase(() => {
@@ -86,40 +80,39 @@ export default function Dashboard() {
   }, [children, activeChildId]);
 
   const stats = useMemo(() => {
-    if (!mounted) return null;
-    const totalStudents = students?.length || 0;
-    const boysCount = students?.filter(s => s.gender === 'Male').length || 0;
-    const girlsCount = students?.filter(s => s.gender === 'Female').length || 0;
+    if (!students) return { totalStudents: 0, boysCount: 0, girlsCount: 0, totalNotices: notices?.length || 0 };
+    const totalStudents = students.length;
+    const boysCount = students.filter(s => s.gender === 'Male').length;
+    const girlsCount = students.filter(s => s.gender === 'Female').length;
     return { totalStudents, boysCount, girlsCount, totalNotices: notices?.length || 0 };
-  }, [mounted, students, notices]);
+  }, [students, notices]);
 
-  if (!mounted || userLoading || profileLoading) {
+  if (userLoading || profileLoading) {
     return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" size={40} /></div>;
   }
 
-  const userData = profileData;
-  if (!userData) return null;
+  if (!profileData) return null;
 
   return (
-    <DashboardLayout user={userData}>
+    <DashboardLayout user={profileData}>
       <div className="space-y-8 pb-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-primary tracking-tight">Welcome, {userData.name}!</h1>
-            <p className="text-muted-foreground mt-1">Your {userData.role.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
+            <h1 className="text-3xl font-bold text-primary tracking-tight">Welcome, {profileData.name}!</h1>
+            <p className="text-muted-foreground mt-1">Your {profileData.role.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
           </div>
           <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold">
             {isAdmin ? <ShieldAlert size={14} /> : isParent ? <Heart size={14} /> : <UserIcon size={14} />}
-            {userData.role.replace('_', ' ')}
+            {profileData.role.replace('_', ' ')}
           </Badge>
         </div>
 
         {isStaff && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Total Students" value={stats?.totalStudents.toString() || '0'} icon={<Users className="text-primary" />} trend="Registry" color="bg-primary/10" />
-            <StatCard title="Boys" value={stats?.boysCount.toString() || '0'} icon={<Users className="text-blue-600" />} trend="Active" color="bg-blue-50" />
-            <StatCard title="Girls" value={stats?.girlsCount.toString() || '0'} icon={<Users className="text-pink-600" />} trend="Active" color="bg-pink-50" />
-            <StatCard title="Broadcasts" value={stats?.totalNotices.toString() || '0'} icon={<Megaphone className="text-accent" />} trend="Latest" color="bg-accent/10" />
+            <StatCard title="Total Students" value={stats.totalStudents.toString()} icon={<Users className="text-primary" />} trend="Registry" color="bg-primary/10" />
+            <StatCard title="Boys" value={stats.boysCount.toString()} icon={<Users className="text-blue-600" />} trend="Active" color="bg-blue-50" />
+            <StatCard title="Girls" value={stats.girlsCount.toString()} icon={<Users className="text-pink-600" />} trend="Active" color="bg-pink-50" />
+            <StatCard title="Broadcasts" value={stats.totalNotices.toString()} icon={<Megaphone className="text-accent" />} trend="Latest" color="bg-accent/10" />
           </div>
         )}
 
@@ -171,7 +164,7 @@ export default function Dashboard() {
                 </CardHeader>
                 <CardContent>
                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {grades && grades.length > 0 ? grades.map((g, i) => (
+                      {grades && grades.length > 0 ? grades.map((g: any, i: number) => (
                         <div key={i} className="p-4 rounded-xl bg-accent/5 border border-accent/20 flex justify-between items-center">
                           <div>
                             <p className="text-xs font-black uppercase text-accent">{g.subject}</p>

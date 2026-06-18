@@ -2,7 +2,7 @@
 
 import { AppSidebar, MobileNav } from './Navbar';
 import { User, Notice } from '@/lib/types';
-import { Bell, Search, UserCircle } from 'lucide-react';
+import { Bell, Search, UserCircle, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -78,7 +78,7 @@ function Header({ user, notificationCount }: { user: User; notificationCount: nu
 export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const db = useFirestore();
 
-  // Defensive memoization to prevent runtime crashes if user is null
+  // Defensive memoization to prevent runtime crashes if user or db is null
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user?.id) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
@@ -87,7 +87,13 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
   const { data: notices } = useCollection<Notice>(noticesQuery);
   const notificationCount = notices?.length || 0;
 
-  if (!user) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>

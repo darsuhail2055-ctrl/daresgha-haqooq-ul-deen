@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, getDoc, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -73,9 +73,9 @@ export default function LoginPage() {
         }
         await finalizeSignup();
       }
-    } catch (error: any) {
-      console.error("Auth error:", error);
-      setError(error.message || "Authentication failed.");
+    } catch (err: any) {
+      console.error("Auth error:", err);
+      setError(err.message || "Authentication failed.");
       setLoading(false);
     }
   };
@@ -134,15 +134,19 @@ export default function LoginPage() {
       });
       
       router.push('/dashboard');
-    } catch (error: any) {
-      console.error("Signup error:", error);
-      setError(error.message || "An error occurred during profile creation.");
+    } catch (err: any) {
+      console.error("Signup error:", err);
+      setError(err.message || "An error occurred during profile creation.");
       setLoading(false);
     }
   };
 
   if (userLoading) {
-    return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="animate-spin text-primary" size={40} /></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="animate-spin text-primary" size={40} />
+      </div>
+    );
   }
 
   return (

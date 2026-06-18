@@ -91,7 +91,20 @@ export default function Dashboard() {
     return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" size={40} /></div>;
   }
 
-  if (!profileData) return null;
+  if (!profileData) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
+        <ShieldAlert className="text-destructive mb-4" size={48} />
+        <h2 className="text-2xl font-bold">Profile Not Found</h2>
+        <p className="text-muted-foreground mt-2 max-w-sm">
+          We couldn't retrieve your user profile. Please try logging out and back in.
+        </p>
+        <Button variant="outline" className="mt-6" asChild>
+          <Link href="/">Back to Home</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <DashboardLayout user={profileData}>
@@ -99,11 +112,11 @@ export default function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-primary tracking-tight">Welcome, {profileData.name}!</h1>
-            <p className="text-muted-foreground mt-1">Your {profileData.role.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
+            <p className="text-muted-foreground mt-1">Your {profileData.role?.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
           </div>
           <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold">
             {isAdmin ? <ShieldAlert size={14} /> : isParent ? <Heart size={14} /> : <UserIcon size={14} />}
-            {profileData.role.replace('_', ' ')}
+            {profileData.role?.replace('_', ' ')}
           </Badge>
         </div>
 

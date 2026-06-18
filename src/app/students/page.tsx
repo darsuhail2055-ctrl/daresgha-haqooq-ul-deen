@@ -4,16 +4,16 @@
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, Loader2, BookOpen, Link as LinkIcon, Users, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Loader2, BookOpen, Link as LinkIcon, Users } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { collection, doc, setDoc, deleteDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { Student, User, Parent, Gender } from '@/lib/types';
@@ -39,7 +39,6 @@ export default function StudentsPage() {
     name: '',
     email: '',
     rollNumber: '',
-    admissionNumber: '',
     className: '',
     section: '',
     avatar: '',
@@ -75,7 +74,7 @@ export default function StudentsPage() {
       setFormData(student);
     } else {
       setEditingStudent(null);
-      setFormData({ name: '', email: '', rollNumber: '', admissionNumber: '', className: '', section: '', avatar: '', gender: 'Male' });
+      setFormData({ name: '', email: '', rollNumber: '', className: '', section: '', avatar: '', gender: 'Male' });
     }
     setIsDialogOpen(true);
   };
@@ -174,7 +173,7 @@ export default function StudentsPage() {
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-3xl font-bold text-primary">Student Registry</h1>
-            <p className="text-muted-foreground">Manage school-wide academic and gender records.</p>
+            <p className="text-muted-foreground">Manage school-wide academic records.</p>
           </div>
           {isAdmin && (
             <Button onClick={() => handleOpenDialog()} className="font-bold shadow-md hover:shadow-lg transition-all">
@@ -224,17 +223,6 @@ export default function StudentsPage() {
                                 <div className="flex items-center gap-2">
                                   <Badge variant="secondary" className="w-fit text-[10px] px-1.5 py-0">{student.className}</Badge>
                                   <Badge variant="outline" className="w-fit text-[10px] px-1.5 py-0">{student.gender}</Badge>
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-1">
-                                  {student.isFaceEnrolled ? (
-                                    <span className="flex items-center gap-1 text-green-600 text-[9px] font-black uppercase">
-                                      <ShieldCheck size={10} /> Face Enrolled
-                                    </span>
-                                  ) : (
-                                    <span className="flex items-center gap-1 text-amber-600 text-[9px] font-black uppercase">
-                                      <ShieldAlert size={10} /> No Face Data
-                                    </span>
-                                  )}
                                 </div>
                               </div>
                               {student.parentId && (

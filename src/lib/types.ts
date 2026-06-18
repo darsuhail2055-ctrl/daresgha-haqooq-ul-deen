@@ -17,8 +17,6 @@ export interface User {
   rollNumber?: string; // For Students
   studentIds?: string[]; // For Parents
   gender?: Gender;
-  faceData?: string;
-  isFaceEnrolled?: boolean;
 }
 
 export interface Student {
@@ -33,8 +31,6 @@ export interface Student {
   grades?: GradeRecord[];
   avatar?: string;
   gender: Gender;
-  faceData?: string;
-  isFaceEnrolled?: boolean;
 }
 
 export interface Parent {

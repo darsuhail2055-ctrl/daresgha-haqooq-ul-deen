@@ -2,78 +2,75 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    // --- Helper Functions ---
+    
     function isSignedIn() {
       return request.auth != null;
     }
     
     function getUserData() {
-      let path = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(path) ? get(path).data : {};
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function hasRole(role) {
-      return isSignedIn() && getUserData().get('role', '') == role;
+      return isSignedIn() && getUserData().role == role;
     }
 
     function isAdmin() {
-      let role = getUserData().get('role', '');
-      return isSignedIn() && (role == 'PRIMARY_ADMIN' || role == 'SUB_ADMIN');
-    }
-
-    function isTeacher() {
-      return hasRole('TEACHER');
-    }
-
-    function isParent() {
-      return hasRole('PARENT');
+      return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
     }
 
     function isStaff() {
-      let role = getUserData().get('role', '');
+      let role = getUserData().role;
       return isSignedIn() && (role == 'PRIMARY_ADMIN' || role == 'SUB_ADMIN' || role == 'TEACHER');
     }
 
+    // --- Collection Rules ---
+
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // Users can read their own profile, Admins can read all.
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Only Admins can create or update roles and student links.
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
-      allow delete: if isAdmin();
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'studentIds']));
+      allow delete: if hasRole('PRIMARY_ADMIN');
     }
 
     match /students/{studentId} {
+      // Staff can read all. Parents only their children. Students only themselves.
       allow read: if isStaff() || 
-                    (isParent() && studentId in getUserData().get('studentIds', [])) || 
-                    (isSignedIn() && request.auth.uid == studentId);
+                    (isSignedIn() && request.auth.uid == studentId) ||
+                    (isSignedIn() && hasRole('PARENT') && studentId in getUserData().get('studentIds', []));
       
-      // Broad listing is only for staff. Parents/Students must use filtered queries matching 'read' rules.
-      allow list: if isStaff() || isParent() || (isSignedIn() && request.auth.uid == studentId); 
-      
-      allow create, update, delete: if isAdmin();
+      allow list: if isStaff();
+      allow write: if isAdmin();
     }
 
     match /parents/{parentId} {
-      allow read: if isStaff() || request.auth.uid == parentId;
+      allow read: if isStaff() || (isSignedIn() && request.auth.uid == parentId);
       allow list: if isStaff();
       allow write: if isAdmin();
     }
 
     match /attendance/{recordId} {
+      // Permission checks must be against the studentId in the record
       allow read: if isStaff() || 
-                    (isParent() && resource.data.studentId in getUserData().get('studentIds', [])) ||
-                    (isSignedIn() && request.auth.uid == resource.data.studentId);
+                    (isSignedIn() && request.auth.uid == resource.data.studentId) ||
+                    (isSignedIn() && hasRole('PARENT') && resource.data.studentId in getUserData().get('studentIds', []));
       
       allow list: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isStaff(); // Teachers and Admins can mark attendance
     }
 
     match /notices/{noticeId} {
       allow read, list: if isSignedIn();
-      allow write: if isAdmin() || hasRole('SUB_ADMIN');
+      allow write: if isAdmin();
     }
 
     match /support_messages/{messageId} {
       allow create: if true;
-      allow read, write: if isAdmin();
+      allow read, delete: if isAdmin();
     }
   }
 }

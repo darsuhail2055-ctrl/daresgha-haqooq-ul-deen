@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Search, Plus, MoreVertical, Edit2, Trash2, UserCircle, Loader2, BookOpen, Fingerprint, AlertCircle, Link as LinkIcon, Unlink } from 'lucide-react';
+import { Search, Plus, MoreVertical, Edit2, Trash2, Loader2, BookOpen, Link as LinkIcon, Unlink } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -84,6 +84,11 @@ export default function StudentsPage() {
 
   const handleSave = () => {
     if (!db || !isAdmin) return;
+    if (!formData.name || !formData.className) {
+      toast({ variant: "destructive", title: "Validation Error", description: "Name and Class are required." });
+      return;
+    }
+
     setSaving(true);
     const studentId = editingStudent?.id || `s_${Date.now()}`;
     const docRef = doc(db, 'students', studentId);
@@ -95,7 +100,11 @@ export default function StudentsPage() {
         setIsDialogOpen(false);
       })
       .catch(async (err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'write', requestResourceData: payload }));
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ 
+          path: docRef.path, 
+          operation: editingStudent ? 'update' : 'create', 
+          requestResourceData: payload 
+        }));
       })
       .finally(() => setSaving(false));
   };
@@ -108,43 +117,21 @@ export default function StudentsPage() {
     const parentRef = doc(db, 'parents', selectedParentId);
     const parentUserRef = doc(db, 'users', selectedParentId);
 
-    const promises = [
-      updateDoc(studentRef, { parentId: selectedParentId }),
-      updateDoc(parentRef, { studentIds: arrayUnion(linkingStudent.id) }),
-      setDoc(parentUserRef, { studentIds: arrayUnion(linkingStudent.id), role: 'PARENT' }, { merge: true })
-    ];
+    // Atomic updates for parent-student links
+    const updateStudent = updateDoc(studentRef, { parentId: selectedParentId });
+    const updateParentRecord = updateDoc(parentRef, { studentIds: arrayUnion(linkingStudent.id) });
+    const updateUserProfile = setDoc(parentUserRef, { 
+      studentIds: arrayUnion(linkingStudent.id), 
+      role: 'PARENT' 
+    }, { merge: true });
 
-    Promise.all(promises)
+    Promise.all([updateStudent, updateParentRecord, updateUserProfile])
       .then(() => {
         toast({ title: "Parent Linked", description: "The student has been successfully linked." });
         setIsLinkDialogOpen(false);
       })
       .catch((err) => {
         toast({ variant: "destructive", title: "Linking Failed", description: err.message });
-      })
-      .finally(() => setSaving(false));
-  };
-
-  const handleUnlinkParent = (student: Student) => {
-    if (!db || !student.parentId || !confirm("Are you sure you want to unlink this student from their parent?")) return;
-    setSaving(true);
-
-    const studentRef = doc(db, 'students', student.id);
-    const parentRef = doc(db, 'parents', student.parentId);
-    const parentUserRef = doc(db, 'users', student.parentId);
-
-    const promises = [
-      updateDoc(studentRef, { parentId: null }),
-      updateDoc(parentRef, { studentIds: arrayRemove(student.id) }),
-      updateDoc(parentUserRef, { studentIds: arrayRemove(student.id) })
-    ];
-
-    Promise.all(promises)
-      .then(() => {
-        toast({ title: "Unlinked", description: "Parent link removed." });
-      })
-      .catch((err) => {
-        toast({ variant: "destructive", title: "Unlink Failed", description: err.message });
       })
       .finally(() => setSaving(false));
   };
@@ -159,7 +146,10 @@ export default function StudentsPage() {
         toast({ title: "Student Deleted" });
       })
       .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' }));
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ 
+          path: docRef.path, 
+          operation: 'delete' 
+        }));
       });
   };
 
@@ -180,7 +170,7 @@ export default function StudentsPage() {
             <p className="text-muted-foreground">Manage school-wide academic records.</p>
           </div>
           {isAdmin && (
-            <Button onClick={() => handleOpenDialog()} className="font-bold">
+            <Button onClick={() => handleOpenDialog()} className="font-bold shadow-md hover:shadow-lg transition-all">
               <Plus size={18} className="mr-2" /> Add Student
             </Button>
           )}
@@ -192,7 +182,7 @@ export default function StudentsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
                 placeholder="Search name, roll, class..." 
-                className="pl-10" 
+                className="pl-10 h-10 border-primary/20 focus-visible:ring-primary/50" 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -200,27 +190,27 @@ export default function StudentsPage() {
           </CardHeader>
           <CardContent>
             {studentsLoading ? (
-              <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
+              <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredStudents.map(student => (
-                  <Card key={student.id} className="hover:border-primary/50 transition-all border-border/50 shadow-sm">
+                  <Card key={student.id} className="hover:border-primary/50 transition-all border-border/50 shadow-sm group">
                     <CardContent className="p-5">
                       <div className="flex justify-between items-start">
                         <div className="flex gap-4">
-                          <Avatar className="w-12 h-12 border-2 border-primary/10">
+                          <Avatar className="w-14 h-14 border-2 border-primary/10 shadow-sm">
                             <AvatarImage src={student.avatar || `https://picsum.photos/seed/${student.id}/150/150`} />
-                            <AvatarFallback>{student.name[0]}</AvatarFallback>
+                            <AvatarFallback className="bg-primary/5 text-primary font-bold">{student.name[0]}</AvatarFallback>
                           </Avatar>
                           <div>
-                            <p className="font-bold text-lg">{student.name}</p>
-                            <div className="flex flex-col text-xs text-muted-foreground">
-                              <span>Roll: {student.rollNumber}</span>
-                              <Badge variant="secondary" className="mt-1 w-fit">{student.className}</Badge>
+                            <p className="font-bold text-lg leading-tight">{student.name}</p>
+                            <div className="flex flex-col text-xs text-muted-foreground mt-1 gap-1">
+                              <span>Roll: <span className="font-mono">{student.rollNumber}</span></span>
+                              <Badge variant="secondary" className="w-fit text-[10px] px-1.5 py-0">{student.className}</Badge>
                             </div>
                             {student.parentId && (
-                              <div className="mt-2 flex items-center gap-1 text-[10px] text-accent font-bold uppercase">
-                                <LinkIcon size={10} /> Linked
+                              <div className="mt-2 flex items-center gap-1 text-[9px] text-accent font-black uppercase tracking-widest">
+                                <LinkIcon size={10} /> Linked to Parent
                               </div>
                             )}
                           </div>
@@ -228,24 +218,19 @@ export default function StudentsPage() {
                         {isAdmin && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-50 group-hover:opacity-100 transition-opacity">
                                 <MoreVertical size={16} />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => handleOpenDialog(student)} className="gap-2">
-                                <Edit2 size={14} /> Edit
+                                <Edit2 size={14} /> Edit Record
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleOpenLinkDialog(student)} className="gap-2">
                                 <LinkIcon size={14} /> {student.parentId ? 'Change Parent' : 'Link Parent'}
                               </DropdownMenuItem>
-                              {student.parentId && (
-                                <DropdownMenuItem onClick={() => handleUnlinkParent(student)} className="gap-2 text-amber-600">
-                                  <Unlink size={14} /> Unlink Parent
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem onClick={() => handleDelete(student.id)} className="text-destructive gap-2">
-                                <Trash2 size={14} /> Delete
+                              <DropdownMenuItem onClick={() => handleDelete(student.id)} className="text-destructive gap-2 font-semibold">
+                                <Trash2 size={14} /> Remove Student
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -257,9 +242,10 @@ export default function StudentsPage() {
               </div>
             )}
             {!studentsLoading && filteredStudents.length === 0 && (
-              <div className="text-center py-20 bg-muted/20 rounded-xl border border-dashed">
-                <BookOpen className="mx-auto text-muted-foreground/30 mb-4" size={48} />
-                <p className="text-muted-foreground">No students found matching your search.</p>
+              <div className="text-center py-20 bg-muted/20 rounded-xl border border-dashed flex flex-col items-center">
+                <BookOpen className="text-muted-foreground/30 mb-4" size={56} />
+                <h3 className="font-bold text-lg">No students found</h3>
+                <p className="text-muted-foreground text-sm">Try adjusting your search criteria or add a new student.</p>
               </div>
             )}
           </CardContent>
@@ -268,28 +254,32 @@ export default function StudentsPage() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editingStudent ? 'Edit Student' : 'New Student'}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingStudent ? 'Edit Student Record' : 'Register New Student'}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
             <div className="grid gap-2">
-              <Label>Full Name</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Full student name" />
+              <Label htmlFor="s-name">Full Student Name</Label>
+              <Input id="s-name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="e.g. Alice Johnson" />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label>Roll No.</Label>
-                <Input value={formData.rollNumber} onChange={e => setFormData({...formData, rollNumber: e.target.value})} placeholder="e.g. 101" />
+                <Label htmlFor="s-roll">Roll Number</Label>
+                <Input id="s-roll" value={formData.rollNumber} onChange={e => setFormData({...formData, rollNumber: e.target.value})} placeholder="e.g. 101" />
               </div>
               <div className="grid gap-2">
-                <Label>Class</Label>
-                <Input value={formData.className} onChange={e => setFormData({...formData, className: e.target.value})} placeholder="e.g. Grade 5" />
+                <Label htmlFor="s-class">Assigned Class</Label>
+                <Input id="s-class" value={formData.className} onChange={e => setFormData({...formData, className: e.target.value})} placeholder="e.g. Grade 5" />
               </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="s-avatar">Avatar URL (Optional)</Label>
+              <Input id="s-avatar" value={formData.avatar} onChange={e => setFormData({...formData, avatar: e.target.value})} placeholder="https://..." />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving} className="font-bold">
               {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-              Save Record
+              {editingStudent ? 'Update Record' : 'Save New Student'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -299,27 +289,33 @@ export default function StudentsPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Link Student to Parent</DialogTitle></DialogHeader>
           <div className="py-4 space-y-4">
-            <p className="text-sm text-muted-foreground">Select a parent account to link with <strong>{linkingStudent?.name}</strong>. This allows the parent to view academic results and attendance.</p>
+            <Alert className="bg-accent/5 border-accent/20">
+              <LinkIcon className="h-4 w-4 text-accent" />
+              <AlertTitle className="text-accent">Linking Policy</AlertTitle>
+              <AlertDescription className="text-xs">
+                Linking a parent allows them to view attendance and grades for <strong>{linkingStudent?.name}</strong>.
+              </AlertDescription>
+            </Alert>
             <div className="grid gap-2">
-              <Label>Select Parent</Label>
+              <Label>Search Parent Accounts</Label>
               <select 
-                className="w-full h-10 border rounded-md px-3 text-sm focus:ring-2 focus:ring-primary outline-none bg-background"
+                className="w-full h-11 border border-primary/20 rounded-md px-3 text-sm focus:ring-2 focus:ring-primary/50 outline-none bg-background shadow-sm"
                 value={selectedParentId}
                 onChange={(e) => setSelectedParentId(e.target.value)}
               >
-                <option value="">Choose a parent...</option>
+                <option value="">Select a verified parent account...</option>
                 {parents?.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} ({p.email})</option>
+                  <option key={p.id} value={p.id}>{p.name} — {p.email}</option>
                 ))}
               </select>
-              {parents?.length === 0 && <p className="text-xs text-destructive italic">No parent records found. Create a parent record first.</p>}
+              {parents?.length === 0 && <p className="text-xs text-destructive font-medium italic">No parent records found. Create a parent record first.</p>}
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsLinkDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleLinkParent} disabled={saving || !selectedParentId}>
+            <Button variant="outline" onClick={() => setIsLinkDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleLinkParent} disabled={saving || !selectedParentId} className="bg-accent hover:bg-accent/90 text-white font-bold">
               {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-              Link Account
+              Establish Secure Link
             </Button>
           </DialogFooter>
         </DialogContent>

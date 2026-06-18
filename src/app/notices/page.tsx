@@ -1,17 +1,17 @@
 
-"use client"
+'use client';
 
+import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Megaphone, Plus, Calendar, User, Search, Loader2, Trash2 } from 'lucide-react';
+import { Megaphone, Plus, Calendar, User, Search, Loader2, Trash2, AlertCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { collection, query, orderBy, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Notice, User as UserType } from '@/lib/types';
-import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -45,7 +45,7 @@ export default function NoticesPage() {
     return query(collection(db, 'notices'), orderBy('date', 'desc'));
   }, [db, user]);
 
-  const { data: notices, loading } = useCollection<Notice>(noticesQuery);
+  const { data: notices, loading: loadingNotices } = useCollection<Notice>(noticesQuery);
 
   const filteredNotices = (notices || []).filter(n => 
     n.title?.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -55,7 +55,7 @@ export default function NoticesPage() {
   const handleSaveNotice = () => {
     if (!db || !isAdmin) return;
     if (!formData.title || !formData.content) {
-      toast({ variant: "destructive", title: "Validation Error", description: "Title and content are required." });
+      toast({ variant: "destructive", title: "Validation Required", description: "Please provide a title and content for the notice." });
       return;
     }
 
@@ -70,36 +70,34 @@ export default function NoticesPage() {
 
     setDoc(docRef, data)
       .then(() => {
-        toast({ title: "Notice Posted", description: "The announcement is now visible to all users." });
+        toast({ title: "Announcement Published", description: "The notice is now active and visible to your audience." });
         setIsDialogOpen(false);
         setFormData({ title: '', content: '', audience: 'ALL' });
       })
       .catch(async (err) => {
-        const permissionError = new FirestorePermissionError({
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
           operation: 'create',
           requestResourceData: data,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+        }));
       })
       .finally(() => setSaving(false));
   };
 
   const handleDeleteNotice = (noticeId: string) => {
     if (!db || !isAdmin) return;
-    if (!confirm("Are you sure you want to delete this announcement?")) return;
+    if (!confirm("Permanently delete this announcement? This action cannot be reversed.")) return;
 
     const docRef = doc(db, 'notices', noticeId);
     deleteDoc(docRef)
       .then(() => {
-        toast({ title: "Notice Deleted" });
+        toast({ title: "Notice Removed" });
       })
       .catch(async (err) => {
-        const permissionError = new FirestorePermissionError({
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
           operation: 'delete',
-        });
-        errorEmitter.emit('permission-error', permissionError);
+        }));
       });
   };
 
@@ -111,13 +109,13 @@ export default function NoticesPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-primary">Notice Board</h1>
-            <p className="text-muted-foreground">School-wide announcements and updates.</p>
+            <h1 className="text-3xl font-extrabold text-primary tracking-tight">Notice Board</h1>
+            <p className="text-muted-foreground">Official school communication and announcements.</p>
           </div>
           {isAdmin && (
-            <Button className="gap-2 font-semibold" onClick={() => setIsDialogOpen(true)}>
+            <Button className="gap-2 font-bold shadow-md hover:shadow-lg transition-all" onClick={() => setIsDialogOpen(true)}>
               <Plus size={18} />
-              Post New Notice
+              Publish Announcement
             </Button>
           )}
         </div>
@@ -126,35 +124,36 @@ export default function NoticesPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
             <Input 
-              placeholder="Search announcements..." 
-              className="pl-10" 
+              placeholder="Search by keyword..." 
+              className="pl-10 h-10 border-primary/20 focus-visible:ring-primary/50" 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4">
-          {loading ? (
-            <div className="text-center py-12 text-muted-foreground flex flex-col items-center gap-2">
-              <Loader2 className="animate-spin" />
-              <span>Loading notices...</span>
+        <div className="grid grid-cols-1 gap-5">
+          {loadingNotices ? (
+            <div className="text-center py-20 flex flex-col items-center gap-4">
+              <Loader2 className="animate-spin text-primary" size={32} />
+              <p className="text-sm font-medium text-muted-foreground italic">Fetching announcements...</p>
             </div>
           ) : filteredNotices.length > 0 ? (
             filteredNotices.map((notice) => (
-              <Card key={notice.id} className="border-none shadow-sm hover:shadow-md transition-all group relative">
-                <CardHeader className="flex flex-row items-start justify-between space-y-0">
+              <Card key={notice.id} className="border-none shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
+                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary/40"></div>
+                <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                   <div className="space-y-1 pr-12">
                     <CardTitle className="text-xl text-primary flex items-center gap-2">
                       <Megaphone size={20} className="text-accent" />
                       {notice.title}
                     </CardTitle>
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1"><Calendar size={12} /> {notice.date}</span>
-                      <span className="flex items-center gap-1"><User size={12} /> Admin</span>
+                    <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                      <span className="flex items-center gap-1.5"><Calendar size={12} className="text-primary/60" /> {notice.date}</span>
+                      <span className="flex items-center gap-1.5"><User size={12} className="text-primary/60" /> Admin Office</span>
                     </div>
                   </div>
-                  <Badge variant="secondary" className="capitalize">
+                  <Badge variant="outline" className="capitalize text-[10px] border-primary/20 text-primary bg-primary/5">
                     {Array.isArray(notice.audience) ? notice.audience.join(', ') : notice.audience}
                   </Badge>
                   
@@ -162,7 +161,7 @@ export default function NoticesPage() {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
+                      className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10 rounded-full"
                       onClick={() => handleDeleteNotice(notice.id)}
                     >
                       <Trash2 size={18} />
@@ -170,55 +169,60 @@ export default function NoticesPage() {
                   )}
                 </CardHeader>
                 <CardContent>
-                  <p className="text-foreground leading-relaxed">
+                  <p className="text-foreground/90 leading-relaxed text-sm whitespace-pre-wrap">
                     {notice.content}
                   </p>
                 </CardContent>
               </Card>
             ))
           ) : (
-            <Card className="p-12 text-center text-muted-foreground border-dashed">
-              {searchTerm ? "No notices found matching your search." : "The notice board is currently empty."}
-            </Card>
+            <div className="text-center py-20 bg-muted/20 rounded-xl border-2 border-dashed border-border/50 flex flex-col items-center">
+              <AlertCircle className="text-muted-foreground/30 mb-4" size={56} />
+              <h3 className="font-bold text-lg text-muted-foreground">Notice Board Empty</h3>
+              <p className="text-muted-foreground text-sm max-w-xs mx-auto">
+                {searchTerm ? "No announcements match your current search criteria." : "There are currently no active announcements on the board."}
+              </p>
+            </div>
           )}
         </div>
       </div>
 
       {isAdmin && (
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent className="sm:max-w-[550px]">
             <DialogHeader>
-              <DialogTitle>Post New Notice</DialogTitle>
+              <DialogTitle className="text-2xl font-bold tracking-tight">Publish New Notice</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
+            <div className="grid gap-6 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="title">Notice Title</Label>
-                <Input id="title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} placeholder="e.g. Annual Sports Day" />
+                <Label htmlFor="n-title" className="font-bold">Subject / Title</Label>
+                <Input id="n-title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} placeholder="e.g. Upcoming Semester Break" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="content">Announcement Content</Label>
-                <Textarea id="content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="Describe the announcement..." className="min-h-[150px]" />
+                <Label htmlFor="n-content" className="font-bold">Announcement Details</Label>
+                <Textarea id="n-content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} placeholder="Provide the full details of the notice here..." className="min-h-[180px] leading-relaxed" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="audience">Target Audience</Label>
+                <Label htmlFor="n-audience" className="font-bold">Target Audience Visibility</Label>
                 <select 
-                  id="audience" 
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+                  id="n-audience" 
+                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-primary/50 shadow-sm"
                   value={formData.audience as string}
                   onChange={(e) => setFormData({...formData, audience: e.target.value as any})}
                 >
-                  <option value="ALL">Everyone</option>
+                  <option value="ALL">Broad Broadcast (Everyone)</option>
                   <option value="STUDENT">Students Only</option>
                   <option value="PARENT">Parents Only</option>
-                  <option value="TEACHER">Teachers Only</option>
+                  <option value="TEACHER">Staff & Teachers Only</option>
                 </select>
+                <p className="text-[10px] text-muted-foreground italic">This announcement will only be visible to the selected group on their dashboards.</p>
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
-              <Button onClick={handleSaveNotice} disabled={saving}>
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Discard Draft</Button>
+              <Button onClick={handleSaveNotice} disabled={saving} className="font-bold min-w-[150px]">
                 {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-                Post Announcement
+                Publish Announcement
               </Button>
             </DialogFooter>
           </DialogContent>

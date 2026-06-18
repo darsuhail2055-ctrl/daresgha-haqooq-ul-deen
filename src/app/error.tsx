@@ -3,8 +3,13 @@
 
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, RefreshCcw } from 'lucide-react';
+import { AlertCircle, RefreshCcw, Home } from 'lucide-react';
+import Link from 'next/link';
 
+/**
+ * Global Error Boundary for Next.js 15 App Router.
+ * Provides a hardened, user-friendly recovery screen.
+ */
 export default function Error({
   error,
   reset,
@@ -13,42 +18,47 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('Application Crash:', error);
+    // Log the error to an external service or console for monitoring
+    console.error('PROD_ERROR_BOUNDARY:', {
+      message: error.message,
+      digest: error.digest,
+      stack: error.stack,
+    });
   }, [error]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="max-w-md w-full text-center space-y-6 animate-in fade-in zoom-in duration-300">
-        <div className="w-20 h-20 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mx-auto">
-          <AlertCircle size={40} />
+    <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="max-w-md w-full text-center space-y-8 animate-in fade-in zoom-in duration-300">
+        <div className="relative mx-auto w-24 h-24">
+          <div className="absolute inset-0 bg-destructive/20 rounded-full animate-pulse"></div>
+          <div className="relative z-10 w-full h-full bg-destructive/10 text-destructive rounded-full flex items-center justify-center">
+            <AlertCircle size={48} />
+          </div>
         </div>
         
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
-          <p className="text-muted-foreground text-sm">
-            An unexpected error occurred. We've logged the details and are working on it.
+        <div className="space-y-3">
+          <h1 className="text-3xl font-extrabold tracking-tight text-primary">Oops! Something snapped.</h1>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            ScholarLite encountered an unexpected issue. Don't worry, your data is safe. 
+            We've logged the incident and are looking into it.
           </p>
         </div>
 
-        {process.env.NODE_ENV === 'development' && (
-          <div className="p-4 bg-muted rounded-lg text-left overflow-auto max-h-40">
-            <p className="text-xs font-mono text-destructive break-all">{error.message}</p>
-            {error.stack && (
-              <pre className="mt-2 text-[10px] text-muted-foreground leading-tight">
-                {error.stack.split('\n').slice(0, 5).join('\n')}
-              </pre>
-            )}
-          </div>
-        )}
+        <div className="flex flex-col gap-3">
+          <Button onClick={() => reset()} className="w-full font-bold h-12 shadow-lg hover:shadow-xl transition-all">
+            <RefreshCcw size={18} className="mr-2" />
+            Reload Component
+          </Button>
+          <Button variant="outline" className="w-full h-12" asChild>
+            <Link href="/dashboard">
+              <Home size={18} className="mr-2" />
+              Back to Dashboard
+            </Link>
+          </Button>
+        </div>
 
-        <div className="flex flex-col gap-2">
-          <Button onClick={() => reset()} className="w-full gap-2">
-            <RefreshCcw size={16} />
-            Try Again
-          </Button>
-          <Button variant="ghost" onClick={() => window.location.href = '/'} className="w-full">
-            Return to Login
-          </Button>
+        <div className="pt-8 text-[10px] text-muted-foreground font-mono uppercase tracking-widest opacity-50">
+          Error Digest: {error.digest || 'Internal Runtime Failure'}
         </div>
       </div>
     </div>

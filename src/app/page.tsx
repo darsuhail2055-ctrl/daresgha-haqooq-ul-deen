@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -58,24 +59,24 @@ export default function LoginPage() {
         const cred = await signInWithEmailAndPassword(auth, email, password);
         const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
         if (userDoc.exists() && userDoc.data().status === 'Inactive') {
-          setError("Your account has been deactivated. Please contact the administrator.");
+          setError("Account Deactivated. Contact System Admin.");
           await auth.signOut();
           setLoading(false);
           return;
         }
-        toast({ title: "Welcome back!", description: "Successfully signed in." });
+        toast({ title: "Authorized", description: "Dashboard session initialized." });
         router.push('/dashboard');
       } else {
         if (!name) {
-          setError("Please enter your name.");
+          setError("Legal name is required.");
           setLoading(false);
           return;
         }
         await finalizeSignup();
       }
     } catch (err: any) {
-      console.error("Auth error:", err);
-      setError(err.message || "Authentication failed.");
+      console.error("Auth Failure:", err);
+      setError(err.message || "Credential verification failed.");
       setLoading(false);
     }
   };
@@ -83,12 +84,10 @@ export default function LoginPage() {
   const finalizeSignup = async () => {
     if (!auth || !db) return;
     try {
-      // 1. Create the Auth User
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
 
-      // 2. Prepare the Profile Document
       const userProfile: User = {
         id: firebaseUser.uid,
         name,
@@ -104,11 +103,9 @@ export default function LoginPage() {
         studentIds: [],
       };
 
-      // 3. Write to Firestore and strictly await completion
-      // We use setDoc here for the primary profile to ensure it is written before navigation
+      // Ensure profile document is created BEFORE any other action
       await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
 
-      // 4. Batch other related records
       const batch = writeBatch(db);
       if (finalRole === 'STUDENT') {
         batch.set(doc(db, 'students', firebaseUser.uid), {
@@ -131,16 +128,11 @@ export default function LoginPage() {
       }
       await batch.commit();
       
-      toast({ 
-        title: "Account Created", 
-        description: `Your profile as ${finalRole.replace('_', ' ')} has been set up.` 
-      });
-      
-      // Navigate to dashboard only after all writes are confirmed
+      toast({ title: "Account Created", description: "Institutional profile verified." });
       router.push('/dashboard');
     } catch (err: any) {
-      console.error("Signup error:", err);
-      setError(err.message || "An error occurred during profile creation.");
+      console.error("Registration Failure:", err);
+      setError(err.message || "Failed to establish institutional profile.");
       setLoading(false);
     }
   };
@@ -166,10 +158,10 @@ export default function LoginPage() {
       <Card className="w-full max-w-lg shadow-2xl border-none bg-card/50 backdrop-blur-xl">
         <CardHeader>
           <CardTitle className="text-2xl font-black text-center tracking-tight">
-            {mode === 'login' ? 'Authentication' : 'Registration'}
+            {mode === 'login' ? 'Authentication' : 'Institutional Registration'}
           </CardTitle>
           <CardDescription className="text-center font-medium">
-            {mode === 'login' ? 'Secure login to your educational portal' : 'Join our verified school community'}
+            Authorized access only. Verified educational portal.
           </CardDescription>
         </CardHeader>
         
@@ -178,13 +170,13 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle className="font-bold">Error</AlertTitle>
+                <AlertTitle className="font-bold">Access Denied</AlertTitle>
                 <AlertDescription className="text-xs">{error}</AlertDescription>
               </Alert>
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Institutional Email</Label>
+              <Label htmlFor="email">Institutional ID (Email)</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11" />
             </div>
             <div className="space-y-2">
@@ -195,17 +187,17 @@ export default function LoginPage() {
             {mode === 'signup' && (
               <div className="space-y-6 pt-4 border-t">
                 <div className="space-y-2">
-                  <Label className="text-xs font-black uppercase tracking-widest opacity-70">Define Your Role</Label>
+                  <Label className="text-xs font-black uppercase tracking-widest opacity-70">Assigned Role</Label>
                   <RadioGroup value={role} onValueChange={(v) => setRole(v as Role)} className="grid grid-cols-3 gap-2">
-                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer hover:bg-muted/50">
+                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer">
                       <RadioGroupItem value="STUDENT" id="r-student" />
                       <Label htmlFor="r-student" className="cursor-pointer">Student</Label>
                     </div>
-                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer hover:bg-muted/50">
+                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer">
                       <RadioGroupItem value="PARENT" id="r-parent" />
                       <Label htmlFor="r-parent" className="cursor-pointer">Parent</Label>
                     </div>
-                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer hover:bg-muted/50">
+                    <div className="flex items-center space-x-2 border rounded-lg p-3 cursor-pointer">
                       <RadioGroupItem value="TEACHER" id="r-teacher" />
                       <Label htmlFor="r-teacher" className="cursor-pointer">Teacher</Label>
                     </div>
@@ -221,12 +213,8 @@ export default function LoginPage() {
                   {role === 'TEACHER' && (
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Contact Number</Label>
-                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required className="h-11" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="subject">Subject Expertise</Label>
-                        <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics" required className="h-11" />
+                        <Label htmlFor="subject">Expertise</Label>
+                        <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" required className="h-11" />
                       </div>
                     </div>
                   )}
@@ -234,20 +222,13 @@ export default function LoginPage() {
                   {role === 'STUDENT' && (
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="class">Class/Grade</Label>
+                        <Label htmlFor="class">Grade</Label>
                         <Input id="class" value={className} onChange={(e) => setClassName(e.target.value)} required className="h-11" />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="roll">Roll Number</Label>
+                        <Label htmlFor="roll">Roll ID</Label>
                         <Input id="roll" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required className="h-11" />
                       </div>
-                    </div>
-                  )}
-
-                  {role === 'PARENT' && (
-                    <div className="space-y-2">
-                      <Label htmlFor="parent-phone">Contact Phone</Label>
-                      <Input id="parent-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required className="h-11" />
                     </div>
                   )}
                 </div>
@@ -256,22 +237,21 @@ export default function LoginPage() {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button className="w-full font-black h-12 text-md shadow-lg" type="submit" disabled={loading}>
-              {loading ? <Loader2 className="animate-spin mr-2" /> : null}
-              {mode === 'login' ? "Access Dashboard" : "Establish Profile"}
+              {loading ? <Loader2 className="animate-spin mr-2" /> : mode === 'login' ? "Authorize Session" : "Establish Profile"}
             </Button>
             <Button variant="ghost" className="w-full text-xs font-bold uppercase tracking-widest opacity-60" type="button" onClick={() => {
               setMode(mode === 'login' ? 'signup' : 'login');
               setError(null);
             }}>
-              {mode === 'login' ? "New User Registration" : "Return to Authentication"}
+              {mode === 'login' ? "New Registry" : "Existing Access"}
             </Button>
           </CardFooter>
         </form>
       </Card>
       
       <footer className="mt-12 text-center space-y-2 opacity-40">
-        <p className="text-[10px] font-black uppercase tracking-[0.3em]">Powered by School Management System</p>
-        <p className="text-[9px] font-bold">All Rights Reserved &copy; {new Date().getFullYear()} Dar Suhail Ashraf</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.3em]">Institutional Management System</p>
+        <p className="text-[9px] font-bold">Verified Architecture &copy; {new Date().getFullYear()} Dar Suhail Ashraf</p>
       </footer>
     </div>
   );

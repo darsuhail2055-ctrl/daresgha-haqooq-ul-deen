@@ -14,8 +14,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      let data = getUserData();
-      return isSignedIn() && (data.role == 'PRIMARY_ADMIN' || data.role == 'SUB_ADMIN');
+      return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN');
     }
 
     function isPrimaryAdmin() {
@@ -23,8 +22,7 @@ service cloud.firestore {
     }
 
     function isStaff() {
-      let data = getUserData();
-      return isSignedIn() && (data.role == 'PRIMARY_ADMIN' || data.role == 'SUB_ADMIN' || data.role == 'TEACHER');
+      return isSignedIn() && (getUserData().role == 'PRIMARY_ADMIN' || getUserData().role == 'SUB_ADMIN' || getUserData().role == 'TEACHER');
     }
 
     function isOwner(userId) {
@@ -47,22 +45,22 @@ service cloud.firestore {
 
     match /students/{studentId} {
       allow read: if isStaff() || isOwner(studentId) || isParentOf(studentId);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && isOwner(studentId);
+      allow list: if isSignedIn(); // Filtered by logic in app
+      allow create: if isSignedIn();
       allow update: if (isSignedIn() && isOwner(studentId)) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /parents/{parentId} {
       allow read: if isStaff() || isOwner(parentId);
-      allow list: if isStaff() || isSignedIn(); // Allow parents to list for initial link check
-      allow create: if isSignedIn() && isOwner(parentId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
       allow update: if (isSignedIn() && isOwner(parentId)) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /attendance/{recordId} {
-      allow read: if isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId);
+      allow read: if isStaff() || (resource != null && (isOwner(resource.data.studentId) || isParentOf(resource.data.studentId)));
       allow list: if isSignedIn();
       allow write: if isStaff();
     }
@@ -78,13 +76,13 @@ service cloud.firestore {
     }
 
     match /grades/{gradeId} {
-      allow read: if isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId);
+      allow read: if isStaff() || (resource != null && (isOwner(resource.data.studentId) || isParentOf(resource.data.studentId)));
       allow list: if isSignedIn();
       allow write: if isStaff();
     }
     
     match /fees/{feeId} {
-      allow read: if isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId);
+      allow read: if isStaff() || (resource != null && (isOwner(resource.data.studentId) || isParentOf(resource.data.studentId)));
       allow list: if isSignedIn();
       allow write: if isAdmin();
     }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -8,8 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { 
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
-  ShieldAlert, BookOpen, Clock, ClipboardCheck,
-  Megaphone, User as UserIcon, Book, Star, Wallet
+  ShieldAlert, ClipboardCheck,
+  Megaphone, User as UserIcon, Clock, Wallet
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc } from 'firebase/firestore';
@@ -36,7 +37,6 @@ export default function Dashboard() {
   useEffect(() => {
     const repairProfile = async () => {
       if (!profileLoading && !profileData && user && db && !isRepairing) {
-        console.warn('Profile missing for authenticated user. Initiating automatic recovery.');
         setIsRepairing(true);
         const userRef = doc(db, 'users', user.uid);
         
@@ -55,11 +55,11 @@ export default function Dashboard() {
         try {
           await setDoc(userRef, repairedProfile, { merge: true });
           toast({
-            title: "Profile Repaired",
-            description: "Your missing user profile has been automatically recovered."
+            title: "Profile Synced",
+            description: "Your dashboard session has been established."
           });
         } catch (error) {
-          console.error('Failed to repair profile:', error);
+          console.error('Repair failed:', error);
         } finally {
           setIsRepairing(false);
         }
@@ -69,12 +69,14 @@ export default function Dashboard() {
     repairProfile();
   }, [profileLoading, profileData, user, db, isRepairing, toast]);
 
-  const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
-  const isTeacher = profileData?.role === 'TEACHER';
+  const role = profileData?.role;
+  const isAdmin = role === 'PRIMARY_ADMIN' || role === 'SUB_ADMIN';
+  const isTeacher = role === 'TEACHER';
   const isStaff = isAdmin || isTeacher;
-  const isParent = profileData?.role === 'PARENT';
-  const isStudent = profileData?.role === 'STUDENT';
+  const isParent = role === 'PARENT';
+  const isStudent = role === 'STUDENT';
 
+  // --- Data Fetching ---
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff) return null;
     return collection(db, 'students');
@@ -82,9 +84,9 @@ export default function Dashboard() {
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !profileData) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
-  }, [db]);
+  }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
@@ -128,23 +130,21 @@ export default function Dashboard() {
   }, [students, notices]);
 
   if (userLoading || profileLoading || isRepairing) {
-    return <div className="flex flex-col items-center justify-center h-screen space-y-4">
-      <Loader2 className="animate-spin text-primary" size={40} />
-      {isRepairing && <p className="text-sm font-medium animate-pulse">Syncing user data...</p>}
-    </div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-screen space-y-4">
+        <Loader2 className="animate-spin text-primary" size={40} />
+        <p className="text-sm font-medium animate-pulse text-muted-foreground">Hydrating your portal...</p>
+      </div>
+    );
   }
 
   if (!profileData) {
     return (
       <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
         <ShieldAlert className="text-destructive mb-4" size={48} />
-        <h2 className="text-2xl font-bold">Session Syncing</h2>
-        <p className="text-muted-foreground mt-2 max-w-sm">
-          We are finalizing your profile synchronization. If this takes more than a few seconds, please try refreshing.
-        </p>
-        <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>
-          Refresh Dashboard
-        </Button>
+        <h2 className="text-2xl font-bold">Access Syncing</h2>
+        <p className="text-muted-foreground mt-2 max-w-sm">We are initializing your institutional records.</p>
+        <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>Refresh</Button>
       </div>
     );
   }
@@ -154,21 +154,20 @@ export default function Dashboard() {
       <div className="space-y-8 pb-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-primary tracking-tight">Welcome, {profileData.name}!</h1>
-            <p className="text-muted-foreground mt-1">Your {profileData.role?.replace('_', ' ')} Portal • {format(new Date(), 'PPPP')}</p>
+            <h1 className="text-3xl font-bold text-primary tracking-tight">System Portal: {profileData.name}</h1>
+            <p className="text-muted-foreground mt-1">Management View • {format(new Date(), 'PPPP')}</p>
           </div>
           <Badge variant="outline" className="text-primary border-primary flex items-center gap-1.5 py-1.5 px-3 bg-primary/5 font-bold">
-            {isAdmin ? <ShieldAlert size={14} /> : isParent ? <Heart size={14} /> : <UserIcon size={14} />}
-            {profileData.role?.replace('_', ' ')}
+            {role?.replace('_', ' ')}
           </Badge>
         </div>
 
         {isStaff && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Total Students" value={stats.totalStudents.toString()} icon={<Users className="text-primary" />} trend="Registry" color="bg-primary/10" />
-            <StatCard title="Boys" value={stats.boysCount.toString()} icon={<Users className="text-blue-600" />} trend="Active" color="bg-blue-50" />
-            <StatCard title="Girls" value={stats.girlsCount.toString()} icon={<Users className="text-pink-600" />} trend="Active" color="bg-pink-50" />
-            <StatCard title="Broadcasts" value={stats.totalNotices.toString()} icon={<Megaphone className="text-accent" />} trend="Latest" color="bg-accent/10" />
+            <StatCard title="Student Registry" value={stats.totalStudents.toString()} icon={<Users className="text-primary" />} trend="Total" color="bg-primary/10" />
+            <StatCard title="Male Records" value={stats.boysCount.toString()} icon={<Users className="text-blue-600" />} trend="Active" color="bg-blue-50" />
+            <StatCard title="Female Records" value={stats.girlsCount.toString()} icon={<Users className="text-pink-600" />} trend="Active" color="bg-pink-50" />
+            <StatCard title="Announcements" value={stats.totalNotices.toString()} icon={<Megaphone className="text-accent" />} trend="Board" color="bg-accent/10" />
           </div>
         )}
 
@@ -178,8 +177,8 @@ export default function Dashboard() {
               <Card className="border-none shadow-sm">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
-                    <CardTitle className="text-lg flex items-center gap-2"><ClipboardCheck size={20} className="text-primary" /> Recent Attendance</CardTitle>
-                    <CardDescription>{isParent ? `Tracking for ${children?.find(c => c.id === activeChildId)?.name}` : 'Your personal records'}</CardDescription>
+                    <CardTitle className="text-lg flex items-center gap-2"><ClipboardCheck size={20} className="text-primary" /> Attendance Feed</CardTitle>
+                    <CardDescription>{isParent ? `Tracking: ${children?.find(c => c.id === activeChildId)?.name}` : 'Personal Records'}</CardDescription>
                   </div>
                   {isParent && children && children.length > 1 && (
                     <select 
@@ -198,16 +197,16 @@ export default function Dashboard() {
                         <div className="flex items-center gap-4">
                           <div className="w-10 h-10 rounded-lg bg-card flex items-center justify-center border shadow-sm"><Calendar size={16} className="text-primary" /></div>
                           <div>
-                            <p className="text-sm font-bold">{record.date ? format(new Date(record.date), 'MMMM d, yyyy') : 'N/A'}</p>
-                            <p className="text-[10px] text-muted-foreground uppercase font-black">{record.time || '08:00 AM'}</p>
+                            <p className="text-sm font-bold">{record.date ? format(new Date(record.date), 'MMM d, yyyy') : 'N/A'}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-black">{record.status}</p>
                           </div>
                         </div>
-                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600')}>
+                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : 'bg-red-600')}>
                           {record.status}
                         </Badge>
                       </div>
                     )) : (
-                      <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No recent attendance found.</div>
+                      <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No recent logs found.</div>
                     )}
                   </div>
                 </CardContent>
@@ -215,8 +214,8 @@ export default function Dashboard() {
 
               <Card className="border-none shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2"><GraduationCap size={20} className="text-primary" /> Academic Performance</CardTitle>
-                  <CardDescription>Latest scores and results</CardDescription>
+                  <CardTitle className="text-lg flex items-center gap-2"><GraduationCap size={20} className="text-primary" /> Grade Analytics</CardTitle>
+                  <CardDescription>Latest academic assessment results</CardDescription>
                 </CardHeader>
                 <CardContent>
                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -229,7 +228,7 @@ export default function Dashboard() {
                           <Badge variant="outline" className="text-[10px]">{g.term || 'Term 1'}</Badge>
                         </div>
                       )) : (
-                        <div className="col-span-full py-8 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No results published yet.</div>
+                        <div className="col-span-full py-8 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No grades published.</div>
                       )}
                    </div>
                 </CardContent>
@@ -238,7 +237,7 @@ export default function Dashboard() {
 
             <div className="space-y-6">
               <Card className="border-none shadow-sm bg-primary/5 border border-primary/20">
-                <CardHeader><CardTitle className="text-sm font-black uppercase tracking-widest text-primary">Pending Homework</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-sm font-black uppercase tracking-widest text-primary">Homework Due</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   {recentHomework && recentHomework.length > 0 ? recentHomework.map((h, i) => (
                     <div key={i} className="p-3 bg-white/80 backdrop-blur rounded-lg border border-primary/10 shadow-sm">
@@ -249,7 +248,7 @@ export default function Dashboard() {
                       </div>
                     </div>
                   )) : (
-                    <div className="text-center py-6 text-muted-foreground text-xs italic">All caught up!</div>
+                    <div className="text-center py-6 text-muted-foreground text-xs italic">All assignments cleared.</div>
                   )}
                   <Button variant="link" className="w-full text-xs text-primary font-bold" asChild>
                     <Link href="/homework">View All Assignments <ArrowRight size={12} className="ml-1" /></Link>
@@ -262,9 +261,9 @@ export default function Dashboard() {
                 <CardContent>
                    <div className="p-4 rounded-xl bg-muted/50 border border-border text-center">
                      <Wallet className="mx-auto text-muted-foreground mb-2" size={24} />
-                     <p className="text-xs font-bold">Current Dues</p>
+                     <p className="text-xs font-bold">Outstanding Dues</p>
                      <p className="text-2xl font-black text-primary">$0.00</p>
-                     <Badge variant="secondary" className="mt-2 text-[9px] font-black">ALL PAID</Badge>
+                     <Badge variant="secondary" className="mt-2 text-[9px] font-black">FULLY PAID</Badge>
                    </div>
                 </CardContent>
               </Card>
@@ -277,11 +276,11 @@ export default function Dashboard() {
             <Card className="border-none shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-lg">Announcements</CardTitle>
-                  <CardDescription>Latest news from school administration</CardDescription>
+                  <CardTitle className="text-lg">Broadcasts</CardTitle>
+                  <CardDescription>Official institutional communications</CardDescription>
                 </div>
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/notices" className="flex items-center gap-2">View all <ArrowRight size={14} /></Link>
+                  <Link href="/notices" className="flex items-center gap-2">History <ArrowRight size={14} /></Link>
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -294,19 +293,19 @@ export default function Dashboard() {
                     <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{notice.content}</p>
                   </div>
                 )) : (
-                  <div className="text-center py-12 text-muted-foreground italic bg-muted/10 rounded-xl">No recent announcements posted.</div>
+                  <div className="text-center py-12 text-muted-foreground italic bg-muted/10 rounded-xl">No active announcements.</div>
                 )}
               </CardContent>
             </Card>
 
             {isAdmin && (
               <Card className="border-none shadow-sm">
-                <CardHeader><CardTitle className="text-lg">Administrative Console</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-lg">System Console</CardTitle></CardHeader>
                 <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <ActionBtn href="/students" icon={<GraduationCap size={20} />} label="Students" />
                   <ActionBtn href="/attendance" icon={<ClipboardCheck size={20} />} label="Attendance" />
                   <ActionBtn href="/notices" icon={<Megaphone size={20} />} label="Notices" />
-                  <ActionBtn href="/admins" icon={<ShieldAlert size={20} />} label="Admins" color="text-destructive border-destructive/10 hover:bg-destructive/5" />
+                  <ActionBtn href="/admins" icon={<ShieldAlert size={20} />} label="Security" color="text-destructive border-destructive/10 hover:bg-destructive/5" />
                 </CardContent>
               </Card>
             )}

@@ -33,14 +33,11 @@ export default function Dashboard() {
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
-  // --- Automatic Profile Recovery & Role Repair ---
   useEffect(() => {
     const repairProfile = async () => {
       if (!profileLoading && !profileData && user && db && !isRepairing) {
         setIsRepairing(true);
         const userRef = doc(db, 'users', user.uid);
-        
-        // Institutional override for primary admin
         const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
         const finalRole = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT';
 
@@ -55,10 +52,7 @@ export default function Dashboard() {
 
         try {
           await setDoc(userRef, repairedProfile, { merge: true });
-          toast({
-            title: "Session Synchronized",
-            description: "Institutional profile has been verified and restored."
-          });
+          toast({ title: "Session Synchronized", description: "Institutional profile verified." });
         } catch (error) {
           console.error('Institutional repair failed:', error);
         } finally {
@@ -66,7 +60,6 @@ export default function Dashboard() {
         }
       }
     };
-
     repairProfile();
   }, [profileLoading, profileData, user, db, isRepairing, toast]);
 
@@ -77,7 +70,6 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
-  // --- Staff Data ---
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || profileLoading || !profileData) return null;
     return collection(db, 'students');
@@ -90,26 +82,23 @@ export default function Dashboard() {
   }, [db, isAdmin, profileLoading, profileData]);
   const { data: staffList } = useCollection<User>(staffQuery);
 
-  // --- Notice Board ---
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !profileData || profileLoading) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
   }, [db, profileData, profileLoading]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
-  // --- Parent Specific ---
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length || profileLoading) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
   }, [db, isParent, profileData?.studentIds, profileLoading]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
-  // Resolve which student information to display
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || profileLoading || !profileData) return null;
-    return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), limit(10));
+    return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId));
   }, [db, currentDisplayId, profileLoading, profileData]);
   
   const { data: rawAttendance } = useCollection<AttendanceRecord>(attendanceQuery);
@@ -128,10 +117,9 @@ export default function Dashboard() {
   }, [children, activeChildId]);
 
   const stats = useMemo(() => {
-    if (!students) return { totalStudents: 0, boysCount: 0, girlsCount: 0, totalNotices: notices?.length || 0, staffCount: staffList?.length || 0 };
-    const totalStudents = students.length;
-    const boysCount = students.filter(s => s.gender === 'Male').length;
-    const girlsCount = students.filter(s => s.gender === 'Female').length;
+    const totalStudents = students?.length || 0;
+    const boysCount = students?.filter(s => s.gender === 'Male').length || 0;
+    const girlsCount = students?.filter(s => s.gender === 'Female').length || 0;
     return { totalStudents, boysCount, girlsCount, totalNotices: notices?.length || 0, staffCount: staffList?.length || 0 };
   }, [students, notices, staffList]);
 
@@ -149,7 +137,6 @@ export default function Dashboard() {
       <div className="flex flex-col items-center justify-center h-screen p-4 text-center">
         <ShieldAlert className="text-destructive mb-4" size={48} />
         <h2 className="text-2xl font-bold">Institutional Sync Failure</h2>
-        <p className="text-muted-foreground mt-2 max-w-sm">We could not establish your secure session context. Please refresh the browser.</p>
         <Button variant="outline" className="mt-6" onClick={() => window.location.reload()}>Sync Now</Button>
       </div>
     );
@@ -242,10 +229,6 @@ export default function Dashboard() {
                     <div className="flex items-center justify-between p-4 rounded-xl bg-white/10 border border-white/5">
                       <span className="text-xs font-bold uppercase tracking-wider opacity-80">Aggregate Rank</span>
                       <span className="font-black text-xl">Top 15%</span>
-                    </div>
-                    <div className="flex items-center justify-between p-4 rounded-xl bg-white/10 border border-white/5">
-                      <span className="text-xs font-bold uppercase tracking-wider opacity-80">Active Assignments</span>
-                      <span className="font-black text-xl">04</span>
                     </div>
                     <Button variant="secondary" className="w-full font-black shadow-lg uppercase text-xs h-12" asChild>
                       <Link href="/academics">View Academic Report</Link>

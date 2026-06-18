@@ -6,16 +6,17 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle, Search as SearchIcon } from 'lucide-react';
+import { Loader2, AlertCircle, Search as SearchIcon, KeyRound, Mail } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc, writeBatch, setDoc, query, collection, where, getDocs, updateDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, getDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Role, Gender, User, Student } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Logo } from '@/components/brand/Logo';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
 
@@ -25,6 +26,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
   
   // Registration Fields
   const [name, setName] = useState('');
@@ -88,29 +92,23 @@ export default function LoginPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
       
-      // Determine final role based on institutional override
       const finalRole = email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : role;
-
       let linkedStudentIds: string[] = [];
       const batch = writeBatch(db);
 
-      // Automatic Parent-Student Linking
       if (finalRole === 'PARENT' && (studentSearch || studentNameSearch)) {
         const studentRefCol = collection(db, 'students');
         let q;
-        
         if (studentSearch) {
           q = query(studentRefCol, where('rollNumber', '==', studentSearch));
         } else if (studentNameSearch) {
           q = query(studentRefCol, where('name', '==', studentNameSearch));
         }
-
         if (q) {
           const studentSnap = await getDocs(q);
           if (!studentSnap.empty) {
             const studentDoc = studentSnap.docs[0];
             linkedStudentIds.push(studentDoc.id);
-            // Mark the student as having this parent
             batch.update(doc(db, 'students', studentDoc.id), { parentId: firebaseUser.uid });
           }
         }
@@ -130,7 +128,6 @@ export default function LoginPage() {
         studentIds: linkedStudentIds,
       };
 
-      // Clean payload
       const cleanProfile = JSON.parse(JSON.stringify(userProfile));
       batch.set(doc(db, 'users', firebaseUser.uid), cleanProfile);
 
@@ -156,13 +153,25 @@ export default function LoginPage() {
       }
 
       await batch.commit();
-      
       toast({ title: "Account Created", description: "Institutional profile verified." });
       router.push('/dashboard');
     } catch (err: any) {
-      console.error("Registration Failure:", err);
       setError(err.message || "Failed to establish institutional profile.");
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!auth || !resetEmail) return;
+    setResetLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, resetEmail);
+      toast({ title: "Email Sent", description: "Check your inbox for password reset instructions." });
+      setIsResetOpen(false);
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Error", description: err.message || "Failed to send reset email." });
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -209,7 +218,37 @@ export default function LoginPage() {
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Security Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Security Password</Label>
+                {mode === 'login' && (
+                  <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="link" className="px-0 font-bold text-xs text-primary" type="button">Forgot Password?</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Reset Password</DialogTitle>
+                        <DialogDescription>Enter your institutional email to receive a reset link.</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label>Institutional Email</Label>
+                          <div className="relative">
+                            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+                            <Input placeholder="name@school.edu" className="pl-10" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button onClick={handleForgotPassword} disabled={resetLoading || !resetEmail} className="w-full font-bold">
+                          {resetLoading ? <Loader2 className="animate-spin mr-2" /> : <KeyRound className="mr-2" size={16} />}
+                          Send Reset Link
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
               <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11" />
             </div>
 

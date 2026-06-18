@@ -3,7 +3,7 @@
 
 import { Navbar, MobileNav } from './Navbar';
 import { User, Notice } from '@/lib/types';
-import { Bell, Search, UserCircle, Loader2 } from 'lucide-react';
+import { Bell, Search, UserCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -38,8 +38,8 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
             <div className="relative group">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
               <Input 
-                placeholder="Quick search..." 
-                className="pl-10 bg-muted/40 border-border/50 h-10 focus-visible:ring-1 focus-visible:bg-muted/80 transition-all rounded-xl" 
+                placeholder="Institutional search..." 
+                className="pl-10 bg-muted/40 border-border/50 h-10 focus-visible:ring-1 focus-visible:bg-muted/80 transition-all rounded-xl font-medium" 
               />
             </div>
           </div>
@@ -60,12 +60,12 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
             
             <Link href="/profile" className="flex items-center gap-3 hover:bg-muted/50 p-1.5 rounded-xl transition-all border border-transparent hover:border-border/50">
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-black leading-none">{user.name || 'User'}</p>
-                <p className="text-[9px] text-muted-foreground mt-1 uppercase tracking-tighter font-bold">
+                <p className="text-sm font-black leading-none tracking-tight">{user.name || 'User Profile'}</p>
+                <p className="text-[9px] text-muted-foreground mt-1 uppercase tracking-tighter font-black opacity-70">
                   {user.role?.replace('_', ' ')}
                 </p>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20 shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/20 shadow-sm transition-transform hover:scale-105 active:scale-95">
                 {user.avatar ? (
                   <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
                 ) : (

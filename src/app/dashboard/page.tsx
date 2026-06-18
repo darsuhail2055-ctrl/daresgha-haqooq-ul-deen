@@ -97,11 +97,21 @@ export default function Dashboard() {
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
+  // Fetch attendance without server-side orderBy to avoid composite index requirements in dev
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || profileLoading || !profileData) return null;
-    return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), orderBy('date', 'desc'), limit(5));
+    return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId), limit(20));
   }, [db, currentDisplayId, profileLoading, profileData]);
-  const { data: attendance } = useCollection<AttendanceRecord>(attendanceQuery);
+  
+  const { data: rawAttendance } = useCollection<AttendanceRecord>(attendanceQuery);
+
+  // Client-side sort and limit for attendance
+  const attendance = useMemo(() => {
+    if (!rawAttendance) return [];
+    return [...rawAttendance]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 5);
+  }, [rawAttendance]);
 
   useEffect(() => {
     if (children && children.length > 0 && !activeChildId) {
@@ -166,7 +176,7 @@ export default function Dashboard() {
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
                     <CardTitle className="text-lg flex items-center gap-2"><ClipboardCheck size={20} className="text-primary" /> Attendance Feed</CardTitle>
-                    <CardDescription>{isParent ? `Tracking: ${children?.find(c => c.id === activeChildId)?.name}` : 'Personal Records'}</CardDescription>
+                    <CardDescription>{isParent ? `Tracking: ${children?.find(c => c.id === activeChildId)?.name || 'Child'}` : 'Personal Records'}</CardDescription>
                   </div>
                   {isParent && children && children.length > 1 && (
                     <select 
@@ -186,19 +196,54 @@ export default function Dashboard() {
                           <div className="w-10 h-10 rounded-lg bg-card flex items-center justify-center border shadow-sm"><Calendar size={16} className="text-primary" /></div>
                           <div>
                             <p className="text-sm font-bold">{record.date ? format(new Date(record.date), 'MMM d, yyyy') : 'N/A'}</p>
-                            <p className="text-[10px] text-muted-foreground uppercase font-black">{record.status}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-black">{record.status} at {record.time || 'N/A'}</p>
                           </div>
                         </div>
-                        <Badge className={cn("text-white font-bold", record.status === 'Present' ? 'bg-green-600' : record.status === 'Absent' ? 'bg-red-600' : 'bg-amber-600')}>
+                        <Badge className={cn(
+                          "text-white font-bold", 
+                          record.status === 'Present' ? 'bg-green-600 hover:bg-green-700' : 
+                          record.status === 'Absent' ? 'bg-red-600 hover:bg-red-700' : 
+                          'bg-amber-600 hover:bg-amber-700'
+                        )}>
                           {record.status}
                         </Badge>
                       </div>
                     )) : (
-                      <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">No recent logs.</div>
+                      <div className="py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl flex flex-col items-center gap-2">
+                        <Clock className="opacity-20" size={32} />
+                        <p>No recent logs found for this student.</p>
+                        {isStaff && (
+                          <Button variant="link" asChild size="sm">
+                            <Link href="/attendance">Mark attendance now</Link>
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </CardContent>
               </Card>
+            </div>
+            
+            <div className="space-y-6">
+               <Card className="border-none shadow-sm bg-primary text-primary-foreground">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Daily Insight</CardTitle>
+                    <CardDescription className="text-primary-foreground/70 tracking-tight font-medium">System overview for today</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+                      <span className="text-xs">Academic Progress</span>
+                      <span className="font-bold">88%</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+                      <span className="text-xs">Active Tasks</span>
+                      <span className="font-bold">4</span>
+                    </div>
+                    <Button variant="secondary" className="w-full font-bold shadow-sm" asChild>
+                      <Link href="/academics">View Report</Link>
+                    </Button>
+                  </CardContent>
+               </Card>
             </div>
           </div>
         )}

@@ -14,7 +14,7 @@ import {
   Activity, Trash2, Code2, ShieldCheck, UserPlus, BookOpen
 } from 'lucide-react';
 import Link from 'next/link';
-import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { User, Notice, Student, AttendanceRecord, Parent } from '@/lib/types';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -49,17 +49,23 @@ export default function Dashboard() {
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
-  // Corrected Role Repair Logic - respects existing roles
   const performRepair = useCallback(async () => {
-    if (!user || !db || isRepairing) return;
+    if (!user || !db || isRepairing || repairAttemptedRef.current) return;
+    
+    // Crucial: Only repair if we are ABSOLUTELY sure the doc is missing
+    const userRef = doc(db, 'users', user.uid);
+    const snap = await getDoc(userRef);
+    
+    if (snap.exists()) {
+      repairAttemptedRef.current = true;
+      return;
+    }
+
     setIsRepairing(true);
+    repairAttemptedRef.current = true;
+    
     try {
-      const userRef = doc(db, 'users', user.uid);
-      const existingDoc = await doc(db, 'users', user.uid); // This is just the ref, we need the data
-      // If we got here, it's likely profileData was null in useDoc
-      
       const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
-      // Only repair if doc really doesn't exist. If it exists, we shouldn't be here or we should use its data.
       const repairedProfile: User = {
         id: user.uid,
         name: user.displayName || user.email?.split('@')[0] || 'Institutional User',
@@ -80,11 +86,11 @@ export default function Dashboard() {
   }, [user, db, isRepairing, toast]);
 
   useEffect(() => {
-    if (!profileLoading && !profileData && user && db && !isRepairing && !repairAttemptedRef.current) {
-      repairAttemptedRef.current = true;
+    // Only attempt repair if loading is finished and data is null
+    if (!profileLoading && !profileData && user && db && !repairAttemptedRef.current) {
       performRepair();
     }
-  }, [profileLoading, profileData, user, db, isRepairing, performRepair]);
+  }, [profileLoading, profileData, user, db, performRepair]);
 
   const role = profileData?.role;
   const isAdmin = role === 'PRIMARY_ADMIN' || role === 'SUB_ADMIN';
@@ -93,7 +99,7 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
-  // Global Collections for Stats
+  // Stats queries - strictly guarded by role to prevent Permission Denied errors
   const allUsersQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'users');
@@ -155,7 +161,6 @@ export default function Dashboard() {
     const totalTeachers = allUsers?.filter(u => u.role === 'TEACHER').length || 0;
     const totalStaff = allUsers?.filter(u => u.role === 'PRIMARY_ADMIN' || u.role === 'SUB_ADMIN' || u.role === 'TEACHER').length || 0;
     
-    // Attendance rate logic
     let attendanceItems = rawAttendance || [];
     const attendanceRate = attendanceItems.length > 0 
       ? ((attendanceItems.filter(a => a.status === 'Present').length / attendanceItems.length) * 100).toFixed(1)
@@ -190,9 +195,10 @@ export default function Dashboard() {
       <DashboardLayout user={{ id: user?.uid || '', name: 'System User', role: 'STUDENT', email: user?.email || '' }}>
         <div className="text-center py-20 space-y-4">
           <ShieldAlert className="mx-auto text-primary" size={64} />
-          <h2 className="text-2xl font-black uppercase">Profile Sync Error</h2>
+          <h2 className="text-2xl font-black uppercase">Identity Synchronization</h2>
+          <p className="text-sm text-muted-foreground">Verifying institutional credentials...</p>
           <Button onClick={() => setRetryCount(p => p + 1)} className="gap-2">
-            <RefreshCw size={18} /> Retry Sync
+            <RefreshCw size={18} /> Re-Sync Profile
           </Button>
         </div>
       </DashboardLayout>
@@ -223,7 +229,6 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Dynamic Stats Section */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {isStaff ? (
             <>
@@ -244,7 +249,6 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
-            {/* Presence Registry for Students/Parents */}
             {(isStudent || isParent) && (
               <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden backdrop-blur-xl">
                 <CardHeader className="flex flex-row items-center justify-between border-b border-white/5 p-8">
@@ -267,7 +271,7 @@ export default function Dashboard() {
                   )}
                 </CardHeader>
                 <CardContent className="p-8 pt-6">
-                  {isParent && !activeChildId && (
+                  {isParent && !activeChildId && !profileLoading && (
                     <div className="py-20 text-center text-muted-foreground/30 flex flex-col items-center gap-4">
                       <Users size={48} />
                       <p className="font-black uppercase text-xs tracking-widest">No Child Linked to this Parent Profile</p>
@@ -307,7 +311,6 @@ export default function Dashboard() {
               </Card>
             )}
 
-            {/* Staff Stats Card */}
             {isStaff && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden p-8">
@@ -353,7 +356,6 @@ export default function Dashboard() {
           </div>
           
           <div className="space-y-8">
-             {/* Academic Overview Card */}
              <Card className="border-none shadow-2xl bg-primary text-white overflow-hidden rounded-3xl group">
                 <CardHeader className="p-8">
                   <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Academic Records</CardTitle>
@@ -372,7 +374,6 @@ export default function Dashboard() {
                 </CardContent>
              </Card>
 
-             {/* System Notices Feed */}
              <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl">
                 <CardHeader className="border-b border-white/5 p-6">
                   <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic text-white">

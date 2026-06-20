@@ -8,10 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { 
-  Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
+  Users, Calendar, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
-  Megaphone, User as UserIcon, Clock, Wallet, Send, Plus, RefreshCw,
-  UserCheck, ShieldCheck, Trash2, Code2, Globe, Cpu, Activity
+  Megaphone, User as UserIcon, Clock, Send, Plus, RefreshCw,
+  Activity, Trash2, Code2, ShieldCheck, UserPlus
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc } from 'firebase/firestore';
@@ -51,7 +51,6 @@ export default function Dashboard() {
 
   const performRepair = useCallback(async () => {
     if (!user || !db || isRepairing) return;
-    
     setIsRepairing(true);
     try {
       const userRef = doc(db, 'users', user.uid);
@@ -62,7 +61,7 @@ export default function Dashboard() {
         id: user.uid,
         name: user.displayName || user.email?.split('@')[0] || 'Institutional User',
         email: user.email?.toLowerCase() || '',
-        role: finalRole,
+        role: finalRole as any,
         status: 'Active',
         studentIds: [],
       };
@@ -91,7 +90,13 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
-  // Stats for Staff
+  // Global Collections for Stats
+  const allUsersQuery = useMemoFirebase(() => {
+    if (!db || !isStaff || !profileData) return null;
+    return collection(db, 'users');
+  }, [db, isStaff, profileData]);
+  const { data: allUsers } = useCollection<User>(allUsersQuery);
+
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'students');
@@ -106,7 +111,7 @@ export default function Dashboard() {
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !profileData) return null;
-    return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
+    return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
   }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
@@ -139,29 +144,26 @@ export default function Dashboard() {
   }, [children, activeChildId]);
 
   const stats = useMemo(() => {
-    return {
-      totalStudents: students?.length || 0,
-      totalParents: parents?.length || 0,
-      totalNotices: notices?.length || 0,
-      attendanceRate: rawAttendance && rawAttendance.length > 0 
-        ? ((rawAttendance.filter(a => a.status === 'Present').length / rawAttendance.length) * 100).toFixed(1)
-        : '0.0'
-    };
-  }, [students, parents, notices, rawAttendance]);
+    const totalStudents = students?.length || 0;
+    const totalBoys = students?.filter(s => s.gender === 'Male').length || 0;
+    const totalGirls = students?.filter(s => s.gender === 'Female').length || 0;
+    const totalParents = parents?.length || 0;
+    const totalTeachers = allUsers?.filter(u => u.role === 'TEACHER').length || 0;
+    const totalStaff = allUsers?.filter(u => u.role === 'PRIMARY_ADMIN' || u.role === 'SUB_ADMIN' || u.role === 'TEACHER').length || 0;
+    
+    const attendanceRate = rawAttendance && rawAttendance.length > 0 
+      ? ((rawAttendance.filter(a => a.status === 'Present').length / rawAttendance.length) * 100).toFixed(1)
+      : '0.0';
+
+    return { totalStudents, totalBoys, totalGirls, totalParents, totalTeachers, totalStaff, totalNotices: notices?.length || 0, attendanceRate };
+  }, [students, parents, notices, allUsers, rawAttendance]);
 
   const handleDeleteNotice = () => {
     if (!db || !deleteNoticeId || !isAdmin) return;
     const docRef = doc(db, 'notices', deleteNoticeId);
     deleteDoc(docRef)
-      .then(() => {
-        toast({ title: "Notice Removed" });
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        }));
-      })
+      .then(() => toast({ title: "Notice Removed" }))
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })))
       .finally(() => setDeleteNoticeId(null));
   };
 
@@ -177,51 +179,43 @@ export default function Dashboard() {
     );
   }
 
-  if (!profileData) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-black">
-        <ShieldAlert className="text-primary mb-8 animate-pulse" size={80} />
-        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white mb-2">Access Restrained</h2>
-        <Button onClick={performRepair} className="h-14 rounded-2xl px-12 bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest gap-3">
-          <RefreshCw size={20} /> Re-Sync Session
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <DashboardLayout user={profileData}>
+    <DashboardLayout user={profileData!}>
       <div className="space-y-12 pb-12">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic leading-none">COMMAND HUB</h1>
+            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic leading-none">Institutional Command</h1>
             <p className="text-muted-foreground font-bold tracking-tight opacity-70 flex items-center gap-2 uppercase text-[10px]">
               <Clock size={14} className="text-primary" /> {format(new Date(), 'PPPP')}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" className="text-primary border-primary/40 py-2 px-4 bg-primary/5 font-black uppercase tracking-widest text-[10px] rounded-xl">
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse mr-2" />
-              {role?.replace('_', ' ')}
-            </Badge>
-          </div>
+          {isAdmin && (
+            <div className="flex items-center gap-3">
+              <Button asChild className="bg-primary hover:bg-primary/90 font-black uppercase text-[10px] h-12 rounded-xl px-6">
+                <Link href="/notices"><Send className="mr-2" size={16} /> Broadcast</Link>
+              </Button>
+              <Button asChild variant="outline" className="border-white/10 font-black uppercase text-[10px] h-12 rounded-xl px-6">
+                <Link href="/students"><UserPlus className="mr-2" size={16} /> Register</Link>
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* Stats Section based on Role */}
+        {/* Dynamic Stats Section */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {isStaff ? (
             <>
-              <StatCard title="Total Students" value={stats.totalStudents.toString()} icon={<Users />} trend="Active Registry" color="bg-primary" />
+              <StatCard title="Total Students" value={stats.totalStudents.toString()} icon={<Users />} trend={`${stats.totalBoys} B / ${stats.totalGirls} G`} color="bg-primary" />
               <StatCard title="Total Parents" value={stats.totalParents.toString()} icon={<Heart />} trend="Verified Links" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="System Notices" value={stats.totalNotices.toString()} icon={<Megaphone />} trend="Live Broadcasts" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="Avg Attendance" value={stats.totalStudents > 0 ? "94.2%" : "N/A"} icon={<ClipboardCheck />} trend="Daily Rate" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="Institutional Staff" value={stats.totalStaff.toString()} icon={<ShieldCheck />} trend={`${stats.totalTeachers} Teachers`} color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="Active Notices" value={stats.totalNotices.toString()} icon={<Megaphone />} trend="System Feeds" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
             </>
           ) : (
             <>
-              <StatCard title="My Attendance" value={`${stats.attendanceRate}%`} icon={<ClipboardCheck />} trend="Yearly Progress" color="bg-primary" />
-              <StatCard title="Notifications" value={stats.totalNotices.toString()} icon={<Megaphone />} trend="Recent" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="Academic Rank" value="Evaluating" icon={<GraduationCap />} trend="System Analysis" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="System State" value="Secure" icon={<ShieldCheck />} trend="Optimal" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="My Attendance" value={`${stats.attendanceRate}%`} icon={<ClipboardCheck />} trend="Verified Presence" color="bg-primary" />
+              <StatCard title="New Announcements" value={stats.totalNotices.toString()} icon={<Megaphone />} trend="Recent Updates" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="Grade Level" value={profileData?.className || 'N/A'} icon={<GraduationCap />} trend="Active Session" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="System State" value="Secure" icon={<ShieldCheck />} trend="Biometric Active" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
             </>
           )}
         </div>
@@ -237,7 +231,7 @@ export default function Dashboard() {
                       <ClipboardCheck size={24} className="text-primary" /> Presence Registry
                     </CardTitle>
                     <CardDescription className="text-muted-foreground font-bold mt-1 text-xs uppercase opacity-60">
-                      {isParent ? `Child: ${children?.find(c => c.id === activeChildId)?.name}` : 'Institutional Log History'}
+                      {isParent ? `Tracking Child: ${children?.find(c => c.id === activeChildId)?.name}` : 'Personal Institutional Log'}
                     </CardDescription>
                   </div>
                   {isParent && children && children.length > 1 && (
@@ -260,7 +254,7 @@ export default function Dashboard() {
                           </div>
                           <div>
                             <p className="text-sm font-black text-white uppercase">{format(new Date(record.date), 'MMMM d, yyyy')}</p>
-                            <p className="text-[9px] text-muted-foreground uppercase font-black opacity-60">Verified {record.time}</p>
+                            <p className="text-[9px] text-muted-foreground uppercase font-black opacity-60">Logged at {record.time}</p>
                           </div>
                         </div>
                         <Badge className={cn(
@@ -275,7 +269,7 @@ export default function Dashboard() {
                     )) : (
                       <div className="py-20 text-center text-muted-foreground/30 flex flex-col items-center gap-4">
                         <Clock size={48} />
-                        <p className="font-black uppercase text-xs tracking-widest">No recent logs found</p>
+                        <p className="font-black uppercase text-xs tracking-widest">No recent presence data found</p>
                       </div>
                     )}
                   </div>
@@ -288,21 +282,21 @@ export default function Dashboard() {
               <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden">
                 <CardHeader className="p-8 border-b border-white/5">
                    <CardTitle className="text-xl font-black flex items-center gap-3 uppercase italic text-white">
-                      <Activity size={24} className="text-primary" /> System Activity
+                      <Activity size={24} className="text-primary" /> Staff Log
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="p-8 space-y-6">
                   <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5">
                     <div className="flex items-center gap-4">
                       <div className="p-2 bg-primary/10 rounded-lg text-primary"><UserIcon size={18} /></div>
-                      <p className="text-sm font-bold text-white uppercase">System Registry Sync Completed</p>
+                      <p className="text-sm font-bold text-white uppercase">Institutional Registry Synchronization</p>
                     </div>
-                    <span className="text-[10px] font-black text-muted-foreground uppercase">Just Now</span>
+                    <span className="text-[10px] font-black text-muted-foreground uppercase">Stable</span>
                   </div>
                   <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5">
                     <div className="flex items-center gap-4">
-                      <div className="p-2 bg-primary/10 rounded-lg text-primary"><Megaphone size={18} /></div>
-                      <p className="text-sm font-bold text-white uppercase">Broadcast Service Active</p>
+                      <div className="p-2 bg-primary/10 rounded-lg text-primary"><ClipboardCheck size={18} /></div>
+                      <p className="text-sm font-bold text-white uppercase">Daily Attendance Services Operational</p>
                     </div>
                     <span className="text-[10px] font-black text-muted-foreground uppercase">Active</span>
                   </div>
@@ -312,24 +306,24 @@ export default function Dashboard() {
           </div>
           
           <div className="space-y-8">
-             {/* Institutional Hub */}
+             {/* Academic Overview Card */}
              <Card className="border-none shadow-2xl bg-primary text-white overflow-hidden rounded-3xl group">
                 <CardHeader className="p-8">
-                  <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Academic Progress</CardTitle>
-                  <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Institutional Overview</CardDescription>
+                  <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Academic Records</CardTitle>
+                  <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Portal Access</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 p-8 pt-0">
                   <div className="flex items-center justify-between p-5 rounded-2xl bg-white/10 border border-white/10">
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Sync Efficiency</span>
-                    <span className="font-black text-3xl italic tracking-tighter">98.5%</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Sync Status</span>
+                    <span className="font-black text-2xl italic tracking-tighter">Verified</span>
                   </div>
                   <Button variant="secondary" className="w-full font-black uppercase text-[10px] h-14 rounded-2xl bg-white text-black hover:bg-white/90" asChild>
-                    <Link href="/academics">View Academic Logs</Link>
+                    <Link href="/academics">Review Performance</Link>
                   </Button>
                 </CardContent>
              </Card>
 
-             {/* Notice Feed */}
+             {/* System Notices Feed */}
              <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl">
                 <CardHeader className="border-b border-white/5 p-6">
                   <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic text-white">
@@ -360,7 +354,7 @@ export default function Dashboard() {
                     </div>
                   )) : (
                     <div className="py-12 text-center text-muted-foreground font-black uppercase text-[10px] opacity-20">
-                      No announcements found
+                      No announcements logged
                     </div>
                   )}
                 </CardContent>
@@ -383,14 +377,14 @@ export default function Dashboard() {
       <AlertDialog open={!!deleteNoticeId} onOpenChange={(open) => !open && setDeleteNoticeId(null)}>
         <AlertDialogContent className="bg-zinc-950 border-white/10 rounded-3xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Remove Broadcast?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Purge Broadcast?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/60 font-bold">
-              Confirm deletion of this institutional announcement. This action cannot be undone.
+              Permanently remove this announcement from the institutional network. This action is irreversible.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-white/5 text-white border-none rounded-xl font-black uppercase text-[10px]">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteNotice} className="bg-primary hover:bg-primary/90 text-white rounded-xl font-black uppercase text-[10px]">Purge Notice</AlertDialogAction>
+            <AlertDialogCancel className="bg-white/5 text-white border-none rounded-xl font-black uppercase text-[10px]">Abort</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteNotice} className="bg-primary hover:bg-primary/90 text-white rounded-xl font-black uppercase text-[10px]">Purge</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -7,7 +7,7 @@ import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Megaphone, Plus, Calendar, User, Search, Loader2, Trash2, AlertCircle } from 'lucide-react';
+import { Megaphone, Plus, Calendar, User, Search, Loader2, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { collection, query, orderBy, doc, setDoc, deleteDoc } from 'firebase/firestore';
@@ -51,6 +51,8 @@ export default function NoticesPage() {
   const { data: profileData } = useDoc<UserType>(profileDocRef);
 
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  const isTeacher = profileData?.role === 'TEACHER';
+  const canPost = isAdmin || isTeacher;
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user || !profileData) return null;
@@ -62,10 +64,8 @@ export default function NoticesPage() {
   const filteredNotices = (notices || []).filter(n => {
     const matchesSearch = n.title?.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           n.content?.toLowerCase().includes(searchTerm.toLowerCase());
-    
     if (!matchesSearch) return false;
     if (isAdmin) return true;
-
     if (n.audience === 'ALL') return true;
     if (Array.isArray(n.audience)) {
       return n.audience.includes(profileData?.role as Role);
@@ -74,9 +74,9 @@ export default function NoticesPage() {
   });
 
   const handleSaveNotice = () => {
-    if (!db || !isAdmin) return;
+    if (!db || !canPost) return;
     if (!formData.title || !formData.content) {
-      toast({ variant: "destructive", title: "Validation Required", description: "Please provide a title and content." });
+      toast({ variant: "destructive", title: "Missing Payload", description: "Title and message content required." });
       return;
     }
 
@@ -91,7 +91,7 @@ export default function NoticesPage() {
 
     setDoc(docRef, data)
       .then(() => {
-        toast({ title: "Notification Sent", description: "Announcement published." });
+        toast({ title: "Broadcast Dispatched", description: "Announcement is live." });
         setIsDialogOpen(false);
         setFormData({ title: '', content: '', audience: 'ALL' });
       })
@@ -107,36 +107,26 @@ export default function NoticesPage() {
 
   const executeDelete = () => {
     if (!db || !deleteConfirmId || !isAdmin) return;
-
     const docRef = doc(db, 'notices', deleteConfirmId);
     deleteDoc(docRef)
-      .then(() => {
-        toast({ title: "Notice Removed" });
-      })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        }));
-      })
+      .then(() => toast({ title: "Notice Purged" }))
+      .catch((err) => errorEmitter.emit('permission-error', new FirestorePermissionError({ path: docRef.path, operation: 'delete' })))
       .finally(() => setDeleteConfirmId(null));
   };
 
   if (!user) return null;
-  const displayUser = profileData || { role: 'STUDENT', name: 'Institutional User' } as UserType;
 
   return (
-    <DashboardLayout user={displayUser}>
+    <DashboardLayout user={profileData || { role: 'STUDENT', name: 'Member' } as UserType}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight uppercase italic">Notification Center</h1>
-            <p className="text-muted-foreground font-bold uppercase text-[10px] tracking-widest">Broadcast History & Management</p>
+            <h1 className="text-3xl font-black text-white tracking-tight uppercase italic">Notice Command Center</h1>
+            <p className="text-muted-foreground font-bold uppercase text-[10px] tracking-widest">Global & Targeted Institutional Broadcasts</p>
           </div>
-          {isAdmin && (
-            <Button className="gap-2 font-black uppercase tracking-widest bg-primary hover:bg-primary/90 rounded-2xl h-12 px-6" onClick={() => setIsDialogOpen(true)}>
-              <Plus size={18} />
-              New Broadcast
+          {canPost && (
+            <Button className="gap-2 font-black uppercase tracking-widest bg-primary hover:bg-primary/90 rounded-xl h-12 px-6 text-white" onClick={() => setIsDialogOpen(true)}>
+              <Plus size={18} /> Dispatch Broadcast
             </Button>
           )}
         </div>
@@ -145,8 +135,8 @@ export default function NoticesPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
             <Input 
-              placeholder="Filter announcements..." 
-              className="pl-10 h-12 bg-white/5 border-white/10 rounded-2xl focus-visible:ring-primary font-bold text-white" 
+              placeholder="Filter system feeds..." 
+              className="pl-10 h-12 bg-white/5 border-white/10 rounded-xl focus-visible:ring-primary font-bold text-white" 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -155,14 +145,14 @@ export default function NoticesPage() {
 
         <div className="grid grid-cols-1 gap-5">
           {loadingNotices ? (
-            <div className="text-center py-20 flex flex-col items-center gap-4">
+            <div className="text-center py-20 flex flex-col items-center gap-4 text-white">
               <Loader2 className="animate-spin text-primary" size={32} />
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Syncing Communications...</p>
+              <p className="text-[10px] font-black uppercase tracking-widest">Retrieving Feeds...</p>
             </div>
           ) : filteredNotices.length > 0 ? (
             filteredNotices.map((notice) => (
               <Card key={notice.id} className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl group relative overflow-hidden backdrop-blur-xl">
-                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary/40"></div>
+                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary"></div>
                 <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
                   <div className="space-y-2 pr-12">
                     <CardTitle className="text-xl font-black text-white uppercase italic tracking-tight flex items-center gap-3">
@@ -170,8 +160,8 @@ export default function NoticesPage() {
                       {notice.title}
                     </CardTitle>
                     <div className="flex items-center gap-4 text-[9px] text-muted-foreground uppercase font-black tracking-widest">
-                      <span className="flex items-center gap-1.5"><Calendar size={12} className="text-primary/60" /> {notice.date}</span>
-                      <span className="flex items-center gap-1.5"><User size={12} className="text-primary/60" /> System Admin</span>
+                      <span className="flex items-center gap-1.5"><Calendar size={12} className="text-primary" /> {notice.date}</span>
+                      <span className="flex items-center gap-1.5"><User size={12} className="text-primary" /> Admin Broadcast</span>
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary bg-primary/5 py-1 px-3 rounded-xl">
@@ -199,62 +189,61 @@ export default function NoticesPage() {
           ) : (
             <div className="text-center py-24 bg-white/2 rounded-3xl border-2 border-dashed border-white/5 flex flex-col items-center gap-4">
               <Megaphone className="text-white/5" size={80} />
-              <h3 className="font-black uppercase tracking-widest text-muted-foreground">Empty Airwaves</h3>
-              <p className="text-[10px] font-bold text-muted-foreground/50 uppercase tracking-widest">No active communications found.</p>
+              <h3 className="font-black uppercase tracking-widest text-muted-foreground opacity-20">Feeds are silent</h3>
             </div>
           )}
         </div>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="bg-zinc-950 border-white/10 rounded-3xl sm:max-w-[550px]">
+        <DialogContent className="bg-zinc-950 border-white/10 rounded-3xl sm:max-w-[550px] text-white">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-black text-white uppercase italic tracking-tighter">System Broadcast</DialogTitle>
+            <DialogTitle className="text-2xl font-black text-white uppercase italic tracking-tighter">New Institutional Broadcast</DialogTitle>
           </DialogHeader>
           <div className="grid gap-6 py-6">
             <div className="grid gap-2">
-              <Label htmlFor="n-title" className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Notice Title</Label>
-              <Input id="n-title" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} className="h-12 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Announcement Title</Label>
+              <Input value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} className="h-12 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="n-content" className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Message Payload</Label>
-              <Textarea id="n-content" value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} className="min-h-[150px] bg-white/5 border-white/10 rounded-xl font-bold text-white" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Payload Message</Label>
+              <Textarea value={formData.content} onChange={(e) => setFormData({...formData, content: e.target.value})} className="min-h-[150px] bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
             <div className="grid gap-2">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Audience Registry</Label>
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Audience Filtering</Label>
               <Select value={formData.audience as string} onValueChange={(v) => setFormData({...formData, audience: v as any})}>
                 <SelectTrigger className="h-12 bg-white/5 border-white/10 rounded-xl text-white font-bold">
-                  <SelectValue placeholder="Target Audience" />
+                  <SelectValue placeholder="Select Recipient Group" />
                 </SelectTrigger>
                 <SelectContent className="bg-zinc-900 border-white/10 text-white">
-                  <SelectItem value="ALL">All Institutional Users</SelectItem>
-                  <SelectItem value="STUDENT">Student Registry</SelectItem>
+                  <SelectItem value="ALL">Institutional Wide</SelectItem>
+                  <SelectItem value="STUDENT">Student Network</SelectItem>
                   <SelectItem value="PARENT">Parent Registry</SelectItem>
-                  <SelectItem value="TEACHER">Teaching Staff</SelectItem>
+                  <SelectItem value="TEACHER">Staff Only</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="font-black uppercase tracking-widest text-[10px] text-white">Cancel</Button>
-            <Button onClick={handleSaveNotice} disabled={saving} className="bg-primary hover:bg-primary/90 font-black uppercase tracking-widest px-8 rounded-xl">
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="font-black uppercase tracking-widest text-[10px] text-white">Abort</Button>
+            <Button onClick={handleSaveNotice} disabled={saving} className="bg-primary hover:bg-primary/90 font-black uppercase tracking-widest px-8 rounded-xl text-white">
               {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-              Publish Now
+              Confirm Broadcast
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
-        <AlertDialogContent className="bg-zinc-950 border-white/10 rounded-3xl">
+        <AlertDialogContent className="bg-zinc-950 border-white/10 rounded-3xl text-white">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Purge Communication?</AlertDialogTitle>
+            <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Purge Notice?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/60 font-bold">
-              This will permanently remove the announcement from all institutional dashboards. This action is irreversible.
+              Irreversible action. This announcement will be removed from all institutional dashboard feeds.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-white/5 text-white border-none rounded-xl font-black uppercase text-[10px]">Keep Notice</AlertDialogCancel>
+            <AlertDialogCancel className="bg-white/5 text-white border-none rounded-xl font-black uppercase text-[10px]">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={executeDelete} className="bg-primary hover:bg-primary/90 text-white rounded-xl font-black uppercase text-[10px]">Confirm Purge</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

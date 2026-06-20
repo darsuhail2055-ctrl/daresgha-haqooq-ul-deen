@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -10,14 +11,26 @@ import {
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
   Megaphone, User as UserIcon, Clock, Wallet, Send, Plus, RefreshCw,
-  UserCheck, ShieldCheck
+  UserCheck, ShieldCheck, Trash2
 } from 'lucide-react';
 import Link from 'next/link';
-import { collection, query, limit, orderBy, doc, where, setDoc } from 'firebase/firestore';
+import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc } from 'firebase/firestore';
 import { User, Notice, Student, AttendanceRecord, Parent } from '@/lib/types';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
   const { user, loading: userLoading } = useUser();
@@ -26,6 +39,7 @@ export default function Dashboard() {
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
   const [isRepairing, setIsRepairing] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [deleteNoticeId, setDeleteNoticeId] = useState<string | null>(null);
   const repairAttemptedRef = useRef(false);
 
   const profileDocRef = useMemoFirebase(() => {
@@ -77,7 +91,6 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
-  // Stats Queries for Admins
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'students');
@@ -102,7 +115,6 @@ export default function Dashboard() {
   }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
-  // Student/Parent Specific Queries
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
@@ -140,6 +152,22 @@ export default function Dashboard() {
       girlsCount: students?.filter(s => s.gender === 'Female').length || 0,
     };
   }, [students, parents, staffList, notices]);
+
+  const handleDeleteNotice = () => {
+    if (!db || !deleteNoticeId || !isAdmin) return;
+    const docRef = doc(db, 'notices', deleteNoticeId);
+    deleteDoc(docRef)
+      .then(() => {
+        toast({ title: "Notice Removed" });
+      })
+      .catch((err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        }));
+      })
+      .finally(() => setDeleteNoticeId(null));
+  };
 
   if (userLoading || profileLoading || isRepairing) {
     return (
@@ -276,10 +304,22 @@ export default function Dashboard() {
                   </CardHeader>
                   <CardContent className="p-6 space-y-5">
                     {notices && notices.length > 0 ? notices.map((notice, i) => (
-                      <div key={i} className="pb-5 border-b border-white/5 last:border-0 last:pb-0 group">
-                        <Link href="/notices" className="text-sm font-black text-white hover:text-primary transition-colors block uppercase tracking-tight italic">
-                          {notice.title}
-                        </Link>
+                      <div key={i} className="pb-5 border-b border-white/5 last:border-0 last:pb-0 group relative">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link href="/notices" className="text-sm font-black text-white hover:text-primary transition-colors block uppercase tracking-tight italic flex-1">
+                            {notice.title}
+                          </Link>
+                          {isAdmin && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6 text-primary hover:text-white hover:bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => setDeleteNoticeId(notice.id)}
+                            >
+                              <Trash2 size={12} />
+                            </Button>
+                          )}
+                        </div>
                         <p className="text-[10px] text-muted-foreground mt-2 font-bold uppercase tracking-widest opacity-60">
                           {format(new Date(notice.date), 'MMM d, yyyy')}
                         </p>
@@ -307,6 +347,21 @@ export default function Dashboard() {
           </p>
         </footer>
       </div>
+
+      <AlertDialog open={!!deleteNoticeId} onOpenChange={(open) => !open && setDeleteNoticeId(null)}>
+        <AlertDialogContent className="bg-zinc-950 border-white/10 rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Remove Broadcast?</AlertDialogTitle>
+            <AlertDialogDescription className="text-white/60 font-bold">
+              Are you sure you want to delete this announcement? This will remove it from all users' feeds instantly.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-white/5 text-white border-none rounded-xl font-black uppercase text-[10px]">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteNotice} className="bg-primary hover:bg-primary/90 text-white rounded-xl font-black uppercase text-[10px]">Purge Notice</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }

@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 import { cn } from '@/lib/utils';
+import { Code2 } from 'lucide-react';
 
 export function SplashScreen() {
   const [isVisible, setIsVisible] = useState(true);
@@ -30,7 +31,7 @@ export function SplashScreen() {
         <h1 className="text-4xl md:text-5xl font-black text-white tracking-tighter mb-4 uppercase italic leading-none">
           DARESGHA HAQOOQ UD DEEN
         </h1>
-        <div className="space-y-2">
+        <div className="space-y-2 mb-12">
           <p className="text-[11px] font-black uppercase tracking-[0.5em] text-primary">
             MANAGEMENT SYSTEM
           </p>
@@ -40,6 +41,11 @@ export function SplashScreen() {
           </p>
         </div>
         
+        <div className="mt-8 flex flex-col items-center gap-2 text-primary/60">
+           <Code2 size={20} className="animate-pulse" />
+           <p className="text-[10px] font-black uppercase tracking-[0.4em]">Developer: Dar Suhail Ashraf</p>
+        </div>
+
         <div className="mt-16 w-64 h-1.5 bg-white/5 rounded-full overflow-hidden shadow-[0_0_15px_rgba(0,0,0,1)]">
           <div className="h-full bg-primary animate-[loading_2s_ease-in-out_infinite] shadow-[0_0_15px_rgba(255,0,0,0.5)]" />
         </div>

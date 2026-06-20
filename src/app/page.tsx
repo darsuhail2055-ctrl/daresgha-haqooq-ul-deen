@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle, Search as SearchIcon, KeyRound, Mail } from 'lucide-react';
+import { Loader2, AlertCircle, Search as SearchIcon, KeyRound, Mail, Code2 } from 'lucide-react';
 import { useAuth, useUser, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc, writeBatch, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -188,10 +188,10 @@ export default function LoginPage() {
         <Logo size={100} showText={false} />
         <div className="space-y-2">
           <h1 className="text-5xl font-black text-white tracking-tighter uppercase italic leading-none">
-            HAQOOQ UD <span className="text-primary">DEEN</span>
+            DARESGHA HAQOOQ UD <span className="text-primary">DEEN</span>
           </h1>
           <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60"> DARESGHA MANAGEMENT PORTAL </p>
+            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60"> INSTITUTIONAL SECURITY PORTAL </p>
             <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary"> ZAKIR HUSSAIN SHAH </p>
           </div>
         </div>
@@ -203,7 +203,7 @@ export default function LoginPage() {
             {mode === 'login' ? 'Authentication' : 'Registration'}
           </CardTitle>
           <CardDescription className="text-muted-foreground font-bold tracking-tight text-xs uppercase opacity-70">
-            Institutional Access System
+            System Identity Verification
           </CardDescription>
         </CardHeader>
         
@@ -342,16 +342,20 @@ export default function LoginPage() {
               setMode(mode === 'login' ? 'signup' : 'login');
               setError(null);
             }}>
-              {mode === 'login' ? "New Institutional Registry" : "Return to Authentication"}
+              {mode === 'login' ? "Institutional Registry" : "Return to Authentication"}
             </Button>
           </CardFooter>
         </form>
       </Card>
       
-      <div className="mt-12 text-center">
+      <div className="mt-12 text-center space-y-4">
         <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40"> 
           DARESGHA HAQOOQ UD DEEN • ZAKIR HUSSAIN SHAH 
         </p>
+        <div className="flex items-center justify-center gap-2 text-[9px] font-black uppercase tracking-widest text-primary/60">
+          <Code2 size={12} />
+          <span>Developed by Dar Suhail Ashraf</span>
+        </div>
       </div>
     </div>
   );

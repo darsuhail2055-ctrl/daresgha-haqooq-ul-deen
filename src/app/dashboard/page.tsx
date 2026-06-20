@@ -11,7 +11,7 @@ import {
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
   Megaphone, User as UserIcon, Clock, Wallet, Send, Plus, RefreshCw,
-  UserCheck, ShieldCheck, Trash2
+  UserCheck, ShieldCheck, Trash2, Code2, Globe, Cpu
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc } from 'firebase/firestore';
@@ -174,7 +174,7 @@ export default function Dashboard() {
       <div className="flex flex-col items-center justify-center h-screen space-y-6 bg-black">
         <Loader2 className="animate-spin text-primary" size={64} />
         <div className="text-center space-y-2">
-          <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase italic">HAQOOQ UD DEEN</p>
+          <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase italic">DARESGHA HAQOOQ UD DEEN</p>
           <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">ZAKIR HUSSAIN SHAH</p>
         </div>
       </div>
@@ -221,9 +221,9 @@ export default function Dashboard() {
           </div>
         )}
 
-        {(isStudent || (isParent && activeChildId)) && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-8">
+            {(isStudent || (isParent && activeChildId)) && (
               <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden backdrop-blur-xl">
                 <CardHeader className="flex flex-row items-center justify-between border-b border-white/5 p-8">
                   <div>
@@ -277,74 +277,117 @@ export default function Dashboard() {
                   </div>
                 </CardContent>
               </Card>
-            </div>
-            
-            <div className="space-y-8">
-               <Card className="border-none shadow-2xl bg-primary text-white overflow-hidden rounded-3xl group">
-                  <CardHeader className="p-8">
-                    <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Academic Hub</CardTitle>
-                    <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Registry Results</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6 p-8 pt-0">
-                    <div className="flex items-center justify-between p-5 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Efficiency</span>
-                      <span className="font-black text-3xl italic tracking-tighter">98.5%</span>
+            )}
+
+            {isAdmin && (
+              <Card className="border-white/10 bg-gradient-to-br from-zinc-950 to-black shadow-2xl rounded-3xl overflow-hidden relative group">
+                <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+                <CardHeader className="p-8 border-b border-white/5">
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-primary/10 rounded-2xl text-primary">
+                      <Cpu size={28} />
                     </div>
-                    <Button variant="secondary" className="w-full font-black shadow-2xl uppercase text-[10px] h-14 rounded-2xl bg-white text-black hover:bg-white/90 tracking-[0.2em]" asChild>
-                      <Link href="/academics">View Academic Report</Link>
-                    </Button>
-                  </CardContent>
-               </Card>
-
-               <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl backdrop-blur-xl">
-                  <CardHeader className="border-b border-white/5 p-6">
-                    <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic tracking-tight text-white">
-                      <Megaphone size={20} className="text-primary" /> Notice Feed
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-6 space-y-5">
-                    {notices && notices.length > 0 ? notices.map((notice, i) => (
-                      <div key={i} className="pb-5 border-b border-white/5 last:border-0 last:pb-0 group relative">
-                        <div className="flex items-start justify-between gap-2">
-                          <Link href="/notices" className="text-sm font-black text-white hover:text-primary transition-colors block uppercase tracking-tight italic flex-1">
-                            {notice.title}
-                          </Link>
-                          {isAdmin && (
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-6 w-6 text-primary hover:text-white hover:bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() => setDeleteNoticeId(notice.id)}
-                            >
-                              <Trash2 size={12} />
-                            </Button>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-muted-foreground mt-2 font-bold uppercase tracking-widest opacity-60">
-                          {format(new Date(notice.date), 'MMM d, yyyy')}
-                        </p>
+                    <div>
+                      <CardTitle className="text-2xl font-black uppercase italic tracking-tighter text-white">Developer Intelligence</CardTitle>
+                      <CardDescription className="text-muted-foreground font-bold uppercase tracking-widest text-[10px]">System Engineering Credit</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-8">
+                  <div className="flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-24 h-24 rounded-3xl bg-zinc-900 border border-white/10 flex items-center justify-center text-primary shadow-inner">
+                      <Code2 size={48} />
+                    </div>
+                    <div className="space-y-4 flex-1">
+                      <div>
+                        <p className="text-[10px] font-black uppercase text-primary tracking-[0.3em] mb-1">Lead Developer</p>
+                        <h3 className="text-3xl font-black text-white italic tracking-tighter uppercase">Dar Suhail Ashraf</h3>
                       </div>
-                    )) : (
-                      <div className="py-12 text-center text-muted-foreground italic text-xs uppercase tracking-widest opacity-30">
-                        No active announcements
+                      <p className="text-xs text-muted-foreground font-medium leading-relaxed max-w-md opacity-70">
+                        Specialized in high-performance institutional management suites, biometric synchronization, and premium dark-mode architectural design.
+                      </p>
+                      <div className="flex gap-4">
+                        <Badge variant="outline" className="border-white/10 text-[9px] uppercase font-black text-white px-3 py-1">Full-Stack Engineering</Badge>
+                        <Badge variant="outline" className="border-white/10 text-[9px] uppercase font-black text-white px-3 py-1">Firebase Architect</Badge>
                       </div>
-                    )}
-                  </CardContent>
-               </Card>
-            </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
-        )}
+          
+          <div className="space-y-8">
+             <Card className="border-none shadow-2xl bg-primary text-white overflow-hidden rounded-3xl group">
+                <CardHeader className="p-8">
+                  <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Institutional Hub</CardTitle>
+                  <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Registry Results</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 p-8 pt-0">
+                  <div className="flex items-center justify-between p-5 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Efficiency</span>
+                    <span className="font-black text-3xl italic tracking-tighter">98.5%</span>
+                  </div>
+                  <Button variant="secondary" className="w-full font-black shadow-2xl uppercase text-[10px] h-14 rounded-2xl bg-white text-black hover:bg-white/90 tracking-[0.2em]" asChild>
+                    <Link href="/academics">View Academic Report</Link>
+                  </Button>
+                </CardContent>
+             </Card>
 
-        <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-4">
+             <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl backdrop-blur-xl">
+                <CardHeader className="border-b border-white/5 p-6">
+                  <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic tracking-tight text-white">
+                    <Megaphone size={20} className="text-primary" /> Notice Feed
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6 space-y-5">
+                  {notices && notices.length > 0 ? notices.map((notice, i) => (
+                    <div key={i} className="pb-5 border-b border-white/5 last:border-0 last:pb-0 group relative">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link href="/notices" className="text-sm font-black text-white hover:text-primary transition-colors block uppercase tracking-tight italic flex-1">
+                          {notice.title}
+                        </Link>
+                        {isAdmin && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 text-primary hover:text-white hover:bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setDeleteNoticeId(notice.id)}
+                          >
+                            <Trash2 size={12} />
+                          </Button>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-2 font-bold uppercase tracking-widest opacity-60">
+                        {format(new Date(notice.date), 'MMM d, yyyy')}
+                      </p>
+                    </div>
+                  )) : (
+                    <div className="py-12 text-center text-muted-foreground italic text-xs uppercase tracking-widest opacity-30">
+                      No active announcements
+                    </div>
+                  )}
+                </CardContent>
+             </Card>
+          </div>
+        </div>
+
+        <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-6">
           <div className="flex flex-col items-center gap-2">
             <h3 className="text-lg font-black text-white uppercase italic tracking-tight">DARESGHA HAQOOQ UD DEEN</h3>
             <p className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">
               ZAKIR HUSSAIN SHAH
             </p>
           </div>
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-40">
-            Institutional Management Suite • Optimized Experience
-          </p>
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-40">
+              Institutional Management Suite • Optimized Experience
+            </p>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary/60">
+              <Code2 size={14} />
+              <span>Developed by Dar Suhail Ashraf</span>
+            </div>
+          </div>
         </footer>
       </div>
 

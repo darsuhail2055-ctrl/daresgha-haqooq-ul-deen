@@ -15,6 +15,7 @@ import {
   Users,
   Heart,
   ShieldAlert,
+  Code2
 } from 'lucide-react';
 import { Role } from '@/lib/types';
 import { useAuth } from '@/firebase';
@@ -105,13 +106,19 @@ export function AppSidebar({ role }: { role: Role }) {
       </SidebarContent>
 
       <SidebarFooter className="p-6 border-t border-white/5 space-y-6">
-        <div className="px-3 py-4 bg-white/5 rounded-2xl text-center group-data-[collapsible=icon]:hidden border border-white/5 backdrop-blur-sm shadow-xl">
-          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
-            ZAKIR HUSSAIN SHAH
-          </p>
-          <p className="text-[9px] font-black text-primary mt-1.5 uppercase tracking-wider italic">
-            HAQOOQ UD DEEN
-          </p>
+        <div className="px-3 py-4 bg-white/5 rounded-2xl text-center group-data-[collapsible=icon]:hidden border border-white/5 backdrop-blur-sm shadow-xl space-y-3">
+          <div>
+            <p className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
+              ZAKIR HUSSAIN SHAH
+            </p>
+            <p className="text-[9px] font-black text-primary mt-1 uppercase tracking-wider italic">
+              HAQOOQ UD DEEN
+            </p>
+          </div>
+          <div className="pt-2 border-t border-white/5 flex flex-col items-center gap-1 text-primary/40">
+            <Code2 size={12} />
+            <p className="text-[7px] font-black uppercase tracking-[0.2em]">Dar Suhail Ashraf</p>
+          </div>
         </div>
         <SidebarMenu>
           <SidebarMenuItem>

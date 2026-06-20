@@ -52,7 +52,7 @@ export default function Dashboard() {
   const performRepair = useCallback(async () => {
     if (!user || !db || isRepairing || repairAttemptedRef.current) return;
     
-    // Crucial: Only repair if we are ABSOLUTELY sure the doc is missing
+    // Defensive check: Only repair if the document is confirmed missing
     const userRef = doc(db, 'users', user.uid);
     const snap = await getDoc(userRef);
     
@@ -86,7 +86,6 @@ export default function Dashboard() {
   }, [user, db, isRepairing, toast]);
 
   useEffect(() => {
-    // Only attempt repair if loading is finished and data is null
     if (!profileLoading && !profileData && user && db && !repairAttemptedRef.current) {
       performRepair();
     }
@@ -99,7 +98,7 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
-  // Stats queries - strictly guarded by role to prevent Permission Denied errors
+  // Stats queries - strictly guarded by role
   const allUsersQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'users');
@@ -124,7 +123,6 @@ export default function Dashboard() {
   }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
-  // Child management for parents
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
@@ -133,7 +131,6 @@ export default function Dashboard() {
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
-  // Attendance for students/parents
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || !profileData) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId));
@@ -184,7 +181,7 @@ export default function Dashboard() {
         <Loader2 className="animate-spin text-primary" size={64} />
         <div className="text-center space-y-2">
           <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase italic">DARESGHA HAQOOQ UD DEEN</p>
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">ZAKIR HUSSAIN SHAH</p>
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.3em]">ZAKIR HUSSAIN SHAH</p>
         </div>
       </div>
     );
@@ -217,16 +214,18 @@ export default function Dashboard() {
               <Clock size={14} className="text-primary" /> {format(new Date(), 'PPPP')}
             </p>
           </div>
-          {isAdmin && (
-            <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            {isStaff && (
               <Button asChild className="bg-primary hover:bg-primary/90 font-black uppercase text-[10px] h-12 rounded-xl px-6">
                 <Link href="/notices"><Send className="mr-2" size={16} /> Broadcast</Link>
               </Button>
+            )}
+            {isAdmin && (
               <Button asChild variant="outline" className="border-white/10 font-black uppercase text-[10px] h-12 rounded-xl px-6">
                 <Link href="/students"><UserPlus className="mr-2" size={16} /> Register</Link>
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

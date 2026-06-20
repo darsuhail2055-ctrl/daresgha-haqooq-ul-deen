@@ -13,7 +13,7 @@ export function SplashScreen() {
     setIsMounted(true);
     const timer = setTimeout(() => {
       setIsVisible(false);
-    }, 2500);
+    }, 2800);
 
     return () => clearTimeout(timer);
   }, []);
@@ -25,17 +25,18 @@ export function SplashScreen() {
       "fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black transition-opacity duration-1000",
       !isVisible && "opacity-0 pointer-events-none"
     )}>
-      <div className="animate-in fade-in zoom-in duration-1000 flex flex-col items-center text-center">
-        <Logo size={140} showText={false} className="mb-8" />
-        <h1 className="text-4xl font-black text-white tracking-tighter mb-2 uppercase italic selection:bg-primary/30">
-          School Management System
+      <div className="animate-in fade-in zoom-in duration-1000 flex flex-col items-center text-center px-6">
+        <Logo size={120} showText={false} className="mb-8" />
+        <h1 className="text-4xl md:text-5xl font-black text-white tracking-tighter mb-4 uppercase italic leading-none">
+          DARESGHA HAQOOQ UD DEEN
         </h1>
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">
-            Scholar<span className="text-white">Lite</span>
+        <div className="space-y-2">
+          <p className="text-[11px] font-black uppercase tracking-[0.5em] text-primary">
+            MANAGEMENT SYSTEM
           </p>
-          <p className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
-            Developer: Dar Suhail Ashraf
+          <div className="h-px w-24 bg-primary/40 mx-auto my-3" />
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.3em]">
+            ZAKIR HUSSAIN SHAH
           </p>
         </div>
         

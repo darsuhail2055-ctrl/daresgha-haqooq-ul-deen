@@ -21,13 +21,13 @@ export function Logo({ className, showText = true, creditClassName, size = 48 }:
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-full drop-shadow-[0_0_15px_rgba(255,0,0,0.3)]"
         >
-          {/* Shield Base (Institutional Integrity) */}
+          {/* Shield Base */}
           <path
             d="M50 5L15 20V45C15 65 30 85 50 95C70 85 85 65 85 45V20L50 5Z"
             fill="currentColor"
             className="text-primary"
           />
-          {/* Open Book (Knowledge) */}
+          {/* Open Book */}
           <path
             d="M30 42C30 40 32 38 34 38H50V56H34C31 56 30 54 30 52V42Z"
             fill="white"
@@ -37,21 +37,18 @@ export function Logo({ className, showText = true, creditClassName, size = 48 }:
             fill="white"
             fillOpacity="0.85"
           />
-          {/* Graduation Cap (Achievement) */}
-          <path
-            d="M50 24L25 34L50 44L75 34L50 24Z"
-            fill="white"
-          />
+          {/* Central Knowledge Icon */}
+          <circle cx="50" cy="34" r="5" fill="white" />
         </svg>
       </div>
       
       {showText && (
         <div className="flex flex-col">
           <span className="font-black text-2xl tracking-tighter leading-none text-white uppercase italic">
-            Scholar<span className="text-primary">Lite</span>
+            HAQOOQ UD <span className="text-primary">DEEN</span>
           </span>
-          <span className={cn("text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mt-1.5 opacity-60", creditClassName)}>
-            Developer Dar Suhail Ashraf
+          <span className={cn("text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground mt-1.5 opacity-60", creditClassName)}>
+            DARESGHA INSTITUTION
           </span>
         </div>
       )}

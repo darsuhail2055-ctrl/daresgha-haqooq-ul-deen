@@ -68,7 +68,7 @@ export function AppSidebar({ role }: { role: Role }) {
   );
 
   return (
-    <Sidebar collapsible="icon" className="z-50 border-r bg-card shadow-2xl">
+    <Sidebar collapsible="icon" className="z-50 border-r border-white/5 bg-zinc-950 shadow-2xl">
       <SidebarHeader className="p-6">
         <Logo size={32} showText={false} />
       </SidebarHeader>
@@ -107,10 +107,10 @@ export function AppSidebar({ role }: { role: Role }) {
       <SidebarFooter className="p-6 border-t border-white/5 space-y-6">
         <div className="px-3 py-4 bg-white/5 rounded-2xl text-center group-data-[collapsible=icon]:hidden border border-white/5 backdrop-blur-sm shadow-xl">
           <p className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
-            System Developed By
+            ZAKIR HUSSAIN SHAH
           </p>
-          <p className="text-[10px] font-black text-primary mt-1.5 uppercase tracking-wider">
-            Dar Suhail Ashraf
+          <p className="text-[9px] font-black text-primary mt-1.5 uppercase tracking-wider italic">
+            HAQOOQ UD DEEN
           </p>
         </div>
         <SidebarMenu>
@@ -137,7 +137,7 @@ export function MobileNav({ role }: { role: Role }) {
     .slice(0, 5);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-background/80 backdrop-blur-2xl border-t border-white/5 flex justify-around md:hidden z-50 py-3 h-20 safe-area-bottom shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+    <nav className="fixed bottom-0 left-0 right-0 bg-zinc-950/80 backdrop-blur-2xl border-t border-white/5 flex justify-around md:hidden z-50 py-3 h-20 safe-area-bottom shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
       {filteredItems.map((item) => (
         <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1.5 px-3 group">
           <div

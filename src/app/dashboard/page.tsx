@@ -69,9 +69,9 @@ export default function Dashboard() {
 
       await setDoc(userRef, repairedProfile, { merge: true });
       setRetryCount(prev => prev + 1);
-      toast({ title: "Session Repaired", description: "Identity verified and access restored." });
+      toast({ title: "Session Synchronized", description: "Identity verified and access restored." });
     } catch (error) {
-      console.error('Institutional repair failed:', error);
+      console.error('Repair failed:', error);
     } finally {
       setIsRepairing(false);
     }
@@ -174,8 +174,8 @@ export default function Dashboard() {
       <div className="flex flex-col items-center justify-center h-screen space-y-6 bg-black">
         <Loader2 className="animate-spin text-primary" size={64} />
         <div className="text-center space-y-2">
-          <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase">Initialising Control Center</p>
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">ScholarLite Institutional Security</p>
+          <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase italic">HAQOOQ UD DEEN</p>
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">ZAKIR HUSSAIN SHAH</p>
         </div>
       </div>
     );
@@ -185,10 +185,10 @@ export default function Dashboard() {
     return (
       <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-black">
         <ShieldAlert className="text-primary mb-8 animate-pulse" size={80} />
-        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white mb-2">Access Hydration Failed</h2>
-        <p className="text-muted-foreground font-bold text-sm max-w-sm mx-auto mb-10">Identity sync failed. Please re-authorise your institutional profile.</p>
+        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white mb-2">Access Restrained</h2>
+        <p className="text-muted-foreground font-bold text-sm max-w-sm mx-auto mb-10">Institutional identity sync failed. Please re-authorize.</p>
         <Button onClick={performRepair} className="h-14 rounded-2xl px-12 bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest gap-3">
-          <RefreshCw size={20} /> Re-Authorize Session
+          <RefreshCw size={20} /> Re-Sync Session
         </Button>
       </div>
     );
@@ -199,9 +199,9 @@ export default function Dashboard() {
       <div className="space-y-12 pb-12">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">Institutional Command</h1>
+            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic leading-none">DARESGHA COMMAND</h1>
             <p className="text-muted-foreground font-bold tracking-tight opacity-70 flex items-center gap-2 uppercase text-[10px]">
-              <Clock size={14} className="text-primary" /> {format(new Date(), 'PPPP')} • System State: Online
+              <Clock size={14} className="text-primary" /> {format(new Date(), 'PPPP')} • System State: Optimized
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -231,7 +231,7 @@ export default function Dashboard() {
                       <ClipboardCheck size={24} className="text-primary" /> Presence Registry
                     </CardTitle>
                     <CardDescription className="text-muted-foreground font-bold mt-1 text-xs uppercase opacity-60">
-                      {isParent ? `Tracking: ${children?.find(c => c.id === activeChildId)?.name}` : 'Institutional Log History'}
+                      {isParent ? `Child: ${children?.find(c => c.id === activeChildId)?.name}` : 'Institutional Log History'}
                     </CardDescription>
                   </div>
                   {isParent && children && children.length > 1 && (
@@ -255,7 +255,7 @@ export default function Dashboard() {
                           <div>
                             <p className="text-sm font-black text-white uppercase tracking-tighter">{format(new Date(record.date), 'MMMM d, yyyy')}</p>
                             <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mt-1 opacity-60">
-                              Logged at {record.time || '00:00'}
+                              Verified at {record.time || '00:00'}
                             </p>
                           </div>
                         </div>
@@ -271,7 +271,7 @@ export default function Dashboard() {
                     )) : (
                       <div className="py-24 text-center text-muted-foreground border-2 border-dashed border-white/5 rounded-3xl flex flex-col items-center gap-4 bg-white/2">
                         <Clock className="opacity-10 text-primary" size={72} />
-                        <p className="font-black uppercase tracking-[0.2em] text-xs opacity-40">No institutional logs found</p>
+                        <p className="font-black uppercase tracking-[0.2em] text-xs opacity-40">No records found</p>
                       </div>
                     )}
                   </div>
@@ -283,23 +283,23 @@ export default function Dashboard() {
                <Card className="border-none shadow-2xl bg-primary text-white overflow-hidden rounded-3xl group">
                   <CardHeader className="p-8">
                     <CardTitle className="text-2xl font-black uppercase italic tracking-tighter">Academic Hub</CardTitle>
-                    <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Registry Analytics</CardDescription>
+                    <CardDescription className="text-white/70 font-bold uppercase tracking-widest text-[10px]">Registry Results</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6 p-8 pt-0">
                     <div className="flex items-center justify-between p-5 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Success Rate</span>
-                      <span className="font-black text-3xl italic tracking-tighter">TOP 15%</span>
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Efficiency</span>
+                      <span className="font-black text-3xl italic tracking-tighter">98.5%</span>
                     </div>
                     <Button variant="secondary" className="w-full font-black shadow-2xl uppercase text-[10px] h-14 rounded-2xl bg-white text-black hover:bg-white/90 tracking-[0.2em]" asChild>
-                      <Link href="/academics">Audit Academic Report</Link>
+                      <Link href="/academics">View Academic Report</Link>
                     </Button>
                   </CardContent>
                </Card>
 
                <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl backdrop-blur-xl">
                   <CardHeader className="border-b border-white/5 p-6">
-                    <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic tracking-tight">
-                      <Megaphone size={20} className="text-primary" /> Notice Hub
+                    <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic tracking-tight text-white">
+                      <Megaphone size={20} className="text-primary" /> Notice Feed
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-6 space-y-5">
@@ -326,7 +326,7 @@ export default function Dashboard() {
                       </div>
                     )) : (
                       <div className="py-12 text-center text-muted-foreground italic text-xs uppercase tracking-widest opacity-30">
-                        No active broadcasts
+                        No active announcements
                       </div>
                     )}
                   </CardContent>
@@ -336,14 +336,14 @@ export default function Dashboard() {
         )}
 
         <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-4">
-          <div className="flex items-center gap-4">
-            <GraduationCap size={24} className="text-primary" />
-            <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground opacity-60">
-              ScholarLite Institutional Security Suite
+          <div className="flex flex-col items-center gap-2">
+            <h3 className="text-lg font-black text-white uppercase italic tracking-tight">DARESGHA HAQOOQ UD DEEN</h3>
+            <p className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">
+              ZAKIR HUSSAIN SHAH
             </p>
           </div>
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">
-            Developed by Dar Suhail Ashraf
+          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-40">
+            Institutional Management Suite • Optimized Experience
           </p>
         </footer>
       </div>
@@ -353,7 +353,7 @@ export default function Dashboard() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Remove Broadcast?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/60 font-bold">
-              Are you sure you want to delete this announcement? This will remove it from all users' feeds instantly.
+              Confirm deletion of this institutional announcement. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { 
   Users, Calendar, ArrowRight, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
-  Megaphone, User as UserIcon, Clock, Wallet, Send, Plus
+  Megaphone, User as UserIcon, Clock, Wallet, Send, Plus, RefreshCw
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc } from 'firebase/firestore';
@@ -25,42 +25,49 @@ export default function Dashboard() {
   const { toast } = useToast();
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
   const [isRepairing, setIsRepairing] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const profileDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return doc(db, 'users', user.uid);
-  }, [db, user?.uid]);
+  }, [db, user?.uid, retryCount]);
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
+  const performRepair = useCallback(async () => {
+    if (!user || !db || isRepairing) return;
+    
+    setIsRepairing(true);
+    try {
+      const userRef = doc(db, 'users', user.uid);
+      const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
+      const finalRole = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT';
+
+      const repairedProfile: User = {
+        id: user.uid,
+        name: user.displayName || user.email?.split('@')[0] || 'Institutional User',
+        email: user.email?.toLowerCase() || '',
+        role: finalRole,
+        status: 'Active',
+        studentIds: [],
+      };
+
+      await setDoc(userRef, repairedProfile, { merge: true });
+      setRetryCount(prev => prev + 1);
+      toast({ title: "Session Repaired", description: "Identity verified and access restored." });
+    } catch (error) {
+      console.error('Institutional repair failed:', error);
+      toast({ variant: "destructive", title: "Repair Failed", description: "Unable to verify identity. Please try again." });
+    } finally {
+      setIsRepairing(false);
+    }
+  }, [user, db, isRepairing, toast]);
+
   useEffect(() => {
-    const repairProfile = async () => {
-      if (!profileLoading && !profileData && user && db && !isRepairing) {
-        setIsRepairing(true);
-        const userRef = doc(db, 'users', user.uid);
-        const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
-        const finalRole = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT';
-
-        const repairedProfile: User = {
-          id: user.uid,
-          name: user.displayName || user.email?.split('@')[0] || 'Institutional User',
-          email: user.email?.toLowerCase() || '',
-          role: finalRole,
-          status: 'Active',
-          studentIds: [],
-        };
-
-        try {
-          await setDoc(userRef, repairedProfile, { merge: true });
-        } catch (error) {
-          console.error('Institutional repair failed:', error);
-        } finally {
-          setIsRepairing(false);
-        }
-      }
-    };
-    repairProfile();
-  }, [profileLoading, profileData, user, db, isRepairing]);
+    if (!profileLoading && !profileData && user && db && !isRepairing) {
+      performRepair();
+    }
+  }, [profileLoading, profileData, user, db, isRepairing, performRepair]);
 
   const role = profileData?.role;
   const isAdmin = role === 'PRIMARY_ADMIN' || role === 'SUB_ADMIN';
@@ -72,25 +79,25 @@ export default function Dashboard() {
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || profileLoading || !profileData) return null;
     return collection(db, 'students');
-  }, [db, isStaff, profileLoading, profileData]);
+  }, [db, isStaff, profileLoading, profileData, retryCount]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const staffQuery = useMemoFirebase(() => {
     if (!db || !isAdmin || profileLoading || !profileData) return null;
     return query(collection(db, 'users'), where('role', 'in', ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER']));
-  }, [db, isAdmin, profileLoading, profileData]);
+  }, [db, isAdmin, profileLoading, profileData, retryCount]);
   const { data: staffList } = useCollection<User>(staffQuery);
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !profileData || profileLoading) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(5));
-  }, [db, profileData, profileLoading]);
+  }, [db, profileData, profileLoading, retryCount]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length || profileLoading) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
-  }, [db, isParent, profileData?.studentIds, profileLoading]);
+  }, [db, isParent, profileData?.studentIds, profileLoading, retryCount]);
   const { data: children } = useCollection<Student>(childrenQuery);
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
@@ -98,7 +105,7 @@ export default function Dashboard() {
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || profileLoading || !profileData) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId));
-  }, [db, currentDisplayId, profileLoading, profileData]);
+  }, [db, currentDisplayId, profileLoading, profileData, retryCount]);
   
   const { data: rawAttendance } = useCollection<AttendanceRecord>(attendanceQuery);
 
@@ -124,19 +131,41 @@ export default function Dashboard() {
 
   if (userLoading || profileLoading || isRepairing) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen space-y-4 bg-black">
-        <Loader2 className="animate-spin text-primary" size={48} />
-        <p className="text-[10px] font-black animate-pulse text-muted-foreground tracking-[0.4em] uppercase">Booting Command Center...</p>
+      <div className="flex flex-col items-center justify-center h-screen space-y-6 bg-black">
+        <div className="relative">
+          <Loader2 className="animate-spin text-primary" size={64} />
+          <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full"></div>
+        </div>
+        <div className="text-center space-y-2">
+          <p className="text-xs font-black animate-pulse text-white tracking-[0.5em] uppercase">Synchronizing Session</p>
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">ScholarLite Security Suite</p>
+        </div>
       </div>
     );
   }
 
   if (!profileData) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen p-4 text-center bg-black">
-        <ShieldAlert className="text-primary mb-6 animate-bounce" size={64} />
-        <h2 className="text-3xl font-black uppercase italic">Identity Verification Required</h2>
-        <Button variant="outline" className="mt-8 h-12 rounded-xl px-8 border-primary text-primary font-black uppercase hover:bg-primary/10" onClick={() => window.location.reload()}>Re-Authorize</Button>
+      <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-black">
+        <div className="mb-8 p-6 rounded-full bg-primary/10 border border-primary/20 shadow-[0_0_50px_rgba(255,0,0,0.1)]">
+          <ShieldAlert className="text-primary animate-pulse" size={80} />
+        </div>
+        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white mb-2">Verification Required</h2>
+        <p className="text-muted-foreground font-bold text-sm max-w-sm mx-auto mb-10 leading-relaxed">
+          We detected an active session but your institutional profile is currently offline or uninitialized.
+        </p>
+        <Button 
+          variant="default" 
+          disabled={isRepairing}
+          className="h-14 rounded-2xl px-12 bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest shadow-2xl shadow-primary/40 transition-all hover:scale-105 active:scale-95 gap-3" 
+          onClick={performRepair}
+        >
+          {isRepairing ? <Loader2 className="animate-spin" size={20} /> : <RefreshCw size={20} />}
+          {isRepairing ? 'Verifying...' : 'Re-Authorize Session'}
+        </Button>
+        <div className="mt-12">
+          <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40"> Institutional Identity Protection </p>
+        </div>
       </div>
     );
   }
@@ -279,10 +308,15 @@ export default function Dashboard() {
           </div>
         )}
 
-        <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-2">
-          <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground opacity-40">
-            School Management System • Institutional Security Suite
-          </p>
+        <footer className="pt-12 border-t border-white/5 flex flex-col items-center justify-center gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20">
+              < GraduationCap size={16} />
+            </div>
+            <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground opacity-60">
+              ScholarLite Institutional Security Suite
+            </p>
+          </div>
           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">
             Developed by Dar Suhail Ashraf
           </p>

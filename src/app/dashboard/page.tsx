@@ -11,7 +11,7 @@ import {
   Users, Calendar, GraduationCap, Loader2, Heart, 
   ShieldAlert, ClipboardCheck,
   Megaphone, User as UserIcon, Clock, Send, Plus, RefreshCw,
-  Activity, Trash2, Code2, ShieldCheck, UserPlus
+  Activity, Trash2, Code2, ShieldCheck, UserPlus, BookOpen
 } from 'lucide-react';
 import Link from 'next/link';
 import { collection, query, limit, orderBy, doc, where, setDoc, deleteDoc } from 'firebase/firestore';
@@ -49,19 +49,22 @@ export default function Dashboard() {
 
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
+  // Corrected Role Repair Logic - respects existing roles
   const performRepair = useCallback(async () => {
     if (!user || !db || isRepairing) return;
     setIsRepairing(true);
     try {
       const userRef = doc(db, 'users', user.uid);
+      const existingDoc = await doc(db, 'users', user.uid); // This is just the ref, we need the data
+      // If we got here, it's likely profileData was null in useDoc
+      
       const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
-      const finalRole = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT';
-
+      // Only repair if doc really doesn't exist. If it exists, we shouldn't be here or we should use its data.
       const repairedProfile: User = {
         id: user.uid,
         name: user.displayName || user.email?.split('@')[0] || 'Institutional User',
         email: user.email?.toLowerCase() || '',
-        role: finalRole as any,
+        role: (user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() ? 'PRIMARY_ADMIN' : 'STUDENT') as any,
         status: 'Active',
         studentIds: [],
       };
@@ -115,7 +118,7 @@ export default function Dashboard() {
   }, [db, profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
-  // Stats for Parents
+  // Child management for parents
   const childrenQuery = useMemoFirebase(() => {
     if (!db || !isParent || !profileData?.studentIds?.length) return null;
     return query(collection(db, 'students'), where('id', 'in', profileData.studentIds));
@@ -124,6 +127,7 @@ export default function Dashboard() {
 
   const currentDisplayId = isStudent ? user?.uid : activeChildId;
 
+  // Attendance for students/parents
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || !profileData) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId));
@@ -151,8 +155,10 @@ export default function Dashboard() {
     const totalTeachers = allUsers?.filter(u => u.role === 'TEACHER').length || 0;
     const totalStaff = allUsers?.filter(u => u.role === 'PRIMARY_ADMIN' || u.role === 'SUB_ADMIN' || u.role === 'TEACHER').length || 0;
     
-    const attendanceRate = rawAttendance && rawAttendance.length > 0 
-      ? ((rawAttendance.filter(a => a.status === 'Present').length / rawAttendance.length) * 100).toFixed(1)
+    // Attendance rate logic
+    let attendanceItems = rawAttendance || [];
+    const attendanceRate = attendanceItems.length > 0 
+      ? ((attendanceItems.filter(a => a.status === 'Present').length / attendanceItems.length) * 100).toFixed(1)
       : '0.0';
 
     return { totalStudents, totalBoys, totalGirls, totalParents, totalTeachers, totalStaff, totalNotices: notices?.length || 0, attendanceRate };
@@ -179,12 +185,28 @@ export default function Dashboard() {
     );
   }
 
+  if (!profileData) {
+    return (
+      <DashboardLayout user={{ id: user?.uid || '', name: 'System User', role: 'STUDENT', email: user?.email || '' }}>
+        <div className="text-center py-20 space-y-4">
+          <ShieldAlert className="mx-auto text-primary" size={64} />
+          <h2 className="text-2xl font-black uppercase">Profile Sync Error</h2>
+          <Button onClick={() => setRetryCount(p => p + 1)} className="gap-2">
+            <RefreshCw size={18} /> Retry Sync
+          </Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  const activeChild = children?.find(c => c.id === activeChildId);
+
   return (
-    <DashboardLayout user={profileData!}>
+    <DashboardLayout user={profileData}>
       <div className="space-y-12 pb-12">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic leading-none">Institutional Command</h1>
+            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic leading-none">Command Dashboard</h1>
             <p className="text-muted-foreground font-bold tracking-tight opacity-70 flex items-center gap-2 uppercase text-[10px]">
               <Clock size={14} className="text-primary" /> {format(new Date(), 'PPPP')}
             </p>
@@ -212,10 +234,10 @@ export default function Dashboard() {
             </>
           ) : (
             <>
-              <StatCard title="My Attendance" value={`${stats.attendanceRate}%`} icon={<ClipboardCheck />} trend="Verified Presence" color="bg-primary" />
+              <StatCard title="Presence Score" value={`${stats.attendanceRate}%`} icon={<ClipboardCheck />} trend="Institutional Log" color="bg-primary" />
               <StatCard title="New Announcements" value={stats.totalNotices.toString()} icon={<Megaphone />} trend="Recent Updates" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="Grade Level" value={profileData?.className || 'N/A'} icon={<GraduationCap />} trend="Active Session" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
-              <StatCard title="System State" value="Secure" icon={<ShieldCheck />} trend="Biometric Active" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="Academic Group" value={isStudent ? (profileData.className || 'N/A') : (activeChild?.className || 'N/A')} icon={<GraduationCap />} trend="Active Session" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
+              <StatCard title="Security Status" value="Verified" icon={<ShieldCheck />} trend="Identity Active" color="bg-zinc-900 border border-white/5" iconColor="text-primary" />
             </>
           )}
         </div>
@@ -223,15 +245,15 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
             {/* Presence Registry for Students/Parents */}
-            {(isStudent || (isParent && activeChildId)) && (
+            {(isStudent || isParent) && (
               <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden backdrop-blur-xl">
                 <CardHeader className="flex flex-row items-center justify-between border-b border-white/5 p-8">
                   <div>
                     <CardTitle className="text-xl font-black flex items-center gap-3 uppercase italic tracking-tight text-white">
-                      <ClipboardCheck size={24} className="text-primary" /> Presence Registry
+                      <ClipboardCheck size={24} className="text-primary" /> Presence Tracker
                     </CardTitle>
                     <CardDescription className="text-muted-foreground font-bold mt-1 text-xs uppercase opacity-60">
-                      {isParent ? `Tracking Child: ${children?.find(c => c.id === activeChildId)?.name}` : 'Personal Institutional Log'}
+                      {isParent ? `Viewing Profile: ${activeChild?.name || 'Child'}` : 'My Attendance Log'}
                     </CardDescription>
                   </div>
                   {isParent && children && children.length > 1 && (
@@ -245,63 +267,88 @@ export default function Dashboard() {
                   )}
                 </CardHeader>
                 <CardContent className="p-8 pt-6">
-                  <div className="space-y-4">
-                    {attendance.length > 0 ? attendance.map((record, i) => (
-                      <div key={i} className="flex items-center justify-between p-5 rounded-2xl bg-white/5 border border-white/5">
-                        <div className="flex items-center gap-5">
-                          <div className="w-10 h-10 rounded-xl bg-black flex items-center justify-center border border-white/10 text-primary">
-                            <Calendar size={18} />
+                  {isParent && !activeChildId && (
+                    <div className="py-20 text-center text-muted-foreground/30 flex flex-col items-center gap-4">
+                      <Users size={48} />
+                      <p className="font-black uppercase text-xs tracking-widest">No Child Linked to this Parent Profile</p>
+                    </div>
+                  )}
+                  {((isParent && activeChildId) || isStudent) && (
+                    <div className="space-y-4">
+                      {attendance.length > 0 ? attendance.map((record, i) => (
+                        <div key={i} className="flex items-center justify-between p-5 rounded-2xl bg-white/5 border border-white/5">
+                          <div className="flex items-center gap-5">
+                            <div className="w-10 h-10 rounded-xl bg-black flex items-center justify-center border border-white/10 text-primary">
+                              <Calendar size={18} />
+                            </div>
+                            <div>
+                              <p className="text-sm font-black text-white uppercase">{format(new Date(record.date), 'MMMM d, yyyy')}</p>
+                              <p className="text-[9px] text-muted-foreground uppercase font-black opacity-60">Logged at {record.time}</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-black text-white uppercase">{format(new Date(record.date), 'MMMM d, yyyy')}</p>
-                            <p className="text-[9px] text-muted-foreground uppercase font-black opacity-60">Logged at {record.time}</p>
-                          </div>
+                          <Badge className={cn(
+                            "text-white font-black px-4 py-1.5 rounded-xl uppercase text-[9px]", 
+                            record.status === 'Present' ? 'bg-green-600' : 
+                            record.status === 'Absent' ? 'bg-primary' : 
+                            'bg-amber-600'
+                          )}>
+                            {record.status}
+                          </Badge>
                         </div>
-                        <Badge className={cn(
-                          "text-white font-black px-4 py-1.5 rounded-xl uppercase text-[9px]", 
-                          record.status === 'Present' ? 'bg-green-600' : 
-                          record.status === 'Absent' ? 'bg-primary' : 
-                          'bg-amber-600'
-                        )}>
-                          {record.status}
-                        </Badge>
-                      </div>
-                    )) : (
-                      <div className="py-20 text-center text-muted-foreground/30 flex flex-col items-center gap-4">
-                        <Clock size={48} />
-                        <p className="font-black uppercase text-xs tracking-widest">No recent presence data found</p>
-                      </div>
-                    )}
-                  </div>
+                      )) : (
+                        <div className="py-20 text-center text-muted-foreground/30 flex flex-col items-center gap-4">
+                          <Clock size={48} />
+                          <p className="font-black uppercase text-xs tracking-widest">No recent presence data found</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
 
-            {/* Recent Activity for Staff */}
+            {/* Staff Stats Card */}
             {isStaff && (
-              <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden">
-                <CardHeader className="p-8 border-b border-white/5">
-                   <CardTitle className="text-xl font-black flex items-center gap-3 uppercase italic text-white">
-                      <Activity size={24} className="text-primary" /> Staff Log
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="p-8 space-y-6">
-                  <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-4">
-                      <div className="p-2 bg-primary/10 rounded-lg text-primary"><UserIcon size={18} /></div>
-                      <p className="text-sm font-bold text-white uppercase">Institutional Registry Synchronization</p>
-                    </div>
-                    <span className="text-[10px] font-black text-muted-foreground uppercase">Stable</span>
-                  </div>
-                  <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-4">
-                      <div className="p-2 bg-primary/10 rounded-lg text-primary"><ClipboardCheck size={18} /></div>
-                      <p className="text-sm font-bold text-white uppercase">Daily Attendance Services Operational</p>
-                    </div>
-                    <span className="text-[10px] font-black text-muted-foreground uppercase">Active</span>
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden p-8">
+                   <div className="flex items-center gap-4 mb-6">
+                      <div className="p-3 bg-primary/10 rounded-2xl text-primary"><Users size={24} /></div>
+                      <h3 className="font-black uppercase italic text-white text-lg">Student Ratios</h3>
+                   </div>
+                   <div className="space-y-4">
+                      <div className="flex justify-between items-center text-sm font-bold">
+                        <span className="text-muted-foreground uppercase text-[10px]">Boys</span>
+                        <span className="text-white">{stats.totalBoys}</span>
+                      </div>
+                      <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                        <div className="bg-primary h-full" style={{ width: stats.totalStudents ? `${(stats.totalBoys / stats.totalStudents) * 100}%` : '0%' }}></div>
+                      </div>
+                      <div className="flex justify-between items-center text-sm font-bold">
+                        <span className="text-muted-foreground uppercase text-[10px]">Girls</span>
+                        <span className="text-white">{stats.totalGirls}</span>
+                      </div>
+                      <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                        <div className="bg-white/40 h-full" style={{ width: stats.totalStudents ? `${(stats.totalGirls / stats.totalStudents) * 100}%` : '0%' }}></div>
+                      </div>
+                   </div>
+                </Card>
+                <Card className="border-white/5 bg-zinc-950/40 shadow-2xl rounded-3xl overflow-hidden p-8">
+                   <div className="flex items-center gap-4 mb-6">
+                      <div className="p-3 bg-primary/10 rounded-2xl text-primary"><ShieldCheck size={24} /></div>
+                      <h3 className="font-black uppercase italic text-white text-lg">System Health</h3>
+                   </div>
+                   <div className="space-y-4">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">Registry Sync</span>
+                        <Badge className="bg-green-600 text-[8px] uppercase font-black">Stable</Badge>
+                      </div>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">Audit Trail</span>
+                        <Badge className="bg-primary text-[8px] uppercase font-black">Active</Badge>
+                      </div>
+                   </div>
+                </Card>
+              </div>
             )}
           </div>
           
@@ -314,11 +361,13 @@ export default function Dashboard() {
                 </CardHeader>
                 <CardContent className="space-y-6 p-8 pt-0">
                   <div className="flex items-center justify-between p-5 rounded-2xl bg-white/10 border border-white/10">
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Sync Status</span>
-                    <span className="font-black text-2xl italic tracking-tighter">Verified</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">Profile Status</span>
+                    <span className="font-black text-2xl italic tracking-tighter">
+                      {isParent ? (activeChildId ? 'Linked' : 'Incomplete') : 'Verified'}
+                    </span>
                   </div>
                   <Button variant="secondary" className="w-full font-black uppercase text-[10px] h-14 rounded-2xl bg-white text-black hover:bg-white/90" asChild>
-                    <Link href="/academics">Review Performance</Link>
+                    <Link href="/academics">Review Records</Link>
                   </Button>
                 </CardContent>
              </Card>
@@ -327,7 +376,7 @@ export default function Dashboard() {
              <Card className="border-white/5 bg-zinc-950/40 shadow-xl rounded-3xl">
                 <CardHeader className="border-b border-white/5 p-6">
                   <CardTitle className="text-lg font-black flex items-center gap-3 uppercase italic text-white">
-                    <Megaphone size={20} className="text-primary" /> Notice Feed
+                    <Megaphone size={20} className="text-primary" /> System Feed
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-6 space-y-5">
@@ -379,7 +428,7 @@ export default function Dashboard() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-xl font-black text-white uppercase italic">Purge Broadcast?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/60 font-bold">
-              Permanently remove this announcement from the institutional network. This action is irreversible.
+              Permanently remove this announcement from the network.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

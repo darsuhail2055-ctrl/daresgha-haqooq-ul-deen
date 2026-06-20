@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { CalendarIcon, Loader2, PieChart, ShieldAlert, RefreshCw } from 'lucide-react';
+import { CalendarIcon, Loader2, PieChart, ShieldAlert, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -120,7 +120,7 @@ export default function AttendancePage() {
 
     Promise.all(promises)
       .then(() => {
-        toast({ title: "Log Updated", description: `Presence records for ${format(date, "PPP")} saved.` });
+        toast({ title: "Registry Updated", description: `Presence records for ${format(date, "PPP")} synchronized.` });
       })
       .catch(() => {})
       .finally(() => setSaving(false));
@@ -130,7 +130,7 @@ export default function AttendancePage() {
     return (
       <div className="flex flex-col items-center justify-center h-screen space-y-4 bg-black text-white">
         <Loader2 className="animate-spin text-primary" size={40} />
-        <p className="text-[10px] font-black uppercase tracking-widest">Syncing Identity...</p>
+        <p className="text-[10px] font-black uppercase tracking-widest animate-pulse italic">Syncing Registry Identity...</p>
       </div>
     );
   }
@@ -139,8 +139,9 @@ export default function AttendancePage() {
     return (
       <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-black">
         <ShieldAlert className="text-primary mb-6 animate-pulse" size={64} />
-        <h2 className="text-3xl font-black text-white uppercase italic tracking-tighter">Identity Mismatch</h2>
-        <Button variant="outline" className="mt-8 border-primary text-primary font-black uppercase" onClick={() => setRetryCount(prev => prev + 1)}>
+        <h2 className="text-3xl font-black text-white uppercase italic tracking-tighter">Access Desynchronized</h2>
+        <p className="text-muted-foreground uppercase font-bold text-[10px] tracking-widest mt-2">Identity verification required</p>
+        <Button variant="outline" className="mt-8 border-primary text-primary font-black uppercase tracking-widest text-[10px] h-12 px-8 rounded-xl" onClick={() => setRetryCount(prev => prev + 1)}>
           <RefreshCw className="mr-2" size={18} /> Re-Sync Session
         </Button>
       </div>
@@ -152,12 +153,12 @@ export default function AttendancePage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-primary italic uppercase tracking-tighter">Presence Registry</h1>
-            <p className="text-muted-foreground font-bold uppercase text-[10px] tracking-widest">Daily Institutional Monitoring Service</p>
+            <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter">Presence Registry</h1>
+            <p className="text-muted-foreground font-black uppercase text-[10px] tracking-widest">Daily Institutional Monitoring Suite</p>
           </div>
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="w-[240px] justify-start text-left font-black border-primary/20 text-xs tracking-widest text-white">
+              <Button variant="outline" className="w-[240px] justify-start text-left font-black border-white/5 text-[10px] tracking-widest text-white h-11 rounded-xl bg-white/5 uppercase">
                 <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
                 {date ? format(date, "PPP") : <span>Select Date</span>}
               </Button>
@@ -175,11 +176,11 @@ export default function AttendancePage() {
           <StatMiniCard label="Pending" value={stats.pending} color="text-muted-foreground" />
         </div>
 
-        <Card className="border-white/10 bg-zinc-950 shadow-2xl rounded-3xl overflow-hidden">
+        <Card className="border-white/5 bg-zinc-950 shadow-2xl rounded-3xl overflow-hidden">
           <CardHeader className="border-b border-white/5 bg-white/2">
-            <CardTitle className="flex items-center gap-3 text-white font-black uppercase italic tracking-tight">
+            <CardTitle className="flex items-center gap-3 text-white font-black uppercase italic tracking-tight text-lg">
               <PieChart size={24} className="text-primary" />
-              {isStaff ? "Status Marking" : "Personal Log"}
+              {isStaff ? "Status Dispatch" : "Personal Presence Log"}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -193,26 +194,26 @@ export default function AttendancePage() {
                       <TableRow className="border-white/5">
                         <TableHead className="text-muted-foreground font-black uppercase tracking-widest text-[10px]">Student Identity</TableHead>
                         <TableHead className="text-muted-foreground font-black uppercase tracking-widest text-[10px]">Roll ID</TableHead>
-                        <TableHead className="text-muted-foreground font-black uppercase tracking-widest text-[10px]">Status</TableHead>
-                        {isStaff && <TableHead className="text-right text-muted-foreground font-black uppercase tracking-widest text-[10px]">Command</TableHead>}
+                        <TableHead className="text-muted-foreground font-black uppercase tracking-widest text-[10px]">Registry Status</TableHead>
+                        {isStaff && <TableHead className="text-right text-muted-foreground font-black uppercase tracking-widest text-[10px]">Dispatch Command</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {students?.map((student) => (
-                        <TableRow key={student.id} className="border-white/5 hover:bg-white/2">
+                        <TableRow key={student.id} className="border-white/5 hover:bg-white/2 transition-colors">
                           <TableCell className="font-black text-white uppercase text-xs italic">{student.name}</TableCell>
-                          <TableCell className="font-mono text-muted-foreground text-xs">{student.rollNumber}</TableCell>
+                          <TableCell className="font-mono text-muted-foreground text-[10px] tracking-tighter">{student.rollNumber}</TableCell>
                           <TableCell>
                             {attendance[student.id] ? (
                               <Badge className={cn(
-                                "font-black text-white uppercase tracking-widest text-[9px]",
+                                "font-black text-white uppercase tracking-widest text-[9px] px-3 py-1 rounded-lg",
                                 attendance[student.id] === 'Present' && "bg-green-600",
                                 attendance[student.id] === 'Absent' && "bg-primary",
                                 attendance[student.id] === 'Late' && "bg-amber-600"
                               )}>
                                 {attendance[student.id]}
                               </Badge>
-                            ) : <span className="text-muted-foreground/30 text-[10px] uppercase font-black">Not Logged</span>}
+                            ) : <span className="text-muted-foreground/30 text-[10px] uppercase font-black tracking-widest">Awaiting Log</span>}
                           </TableCell>
                           {isStaff && (
                             <TableCell className="text-right">
@@ -223,7 +224,7 @@ export default function AttendancePage() {
                                     size="sm" 
                                     variant={attendance[student.id] === s ? 'default' : 'outline'}
                                     className={cn(
-                                      "w-8 h-8 p-0 rounded-lg border-white/5",
+                                      "w-8 h-8 p-0 rounded-lg border-white/5 font-black uppercase text-[10px]",
                                       attendance[student.id] === s && s === 'Present' && "bg-green-600 text-white",
                                       attendance[student.id] === s && s === 'Absent' && "bg-primary text-white",
                                       attendance[student.id] === s && s === 'Late' && "bg-amber-600 text-white"
@@ -243,9 +244,9 @@ export default function AttendancePage() {
                 </div>
                 {isStaff && (students?.length || 0) > 0 && (
                   <div className="p-8 border-t border-white/5 flex justify-end">
-                    <Button onClick={handleSaveAttendance} disabled={saving} className="bg-primary hover:bg-primary/90 font-black px-12 h-12 rounded-2xl uppercase tracking-widest text-white">
-                      {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-                      Update Daily Registry
+                    <Button onClick={handleSaveAttendance} disabled={saving} className="bg-primary hover:bg-primary/90 font-black px-12 h-14 rounded-2xl uppercase tracking-[0.2em] text-[10px] text-white shadow-xl shadow-primary/20">
+                      {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : <CheckCircle2 size={16} className="mr-2" />}
+                      Sync Daily Registry
                     </Button>
                   </div>
                 )}

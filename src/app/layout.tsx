@@ -6,8 +6,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { SplashScreen } from '@/components/brand/SplashScreen';
 
 export const metadata: Metadata = {
-  title: 'DARESGHA HAQOOQ UD DEEN | ZAKIR HUSSAIN SHAH',
-  description: 'A premium institutional management system for Daresgha Haqooq Ud Deen.',
+  title: 'School Management System | Dar Suhail Ashraf',
+  description: 'A premium institutional management system for DARESGHA HAQOOQ UD DEEN | ZAKIR HUSSAIN SHAH.',
   icons: {
     icon: '/favicon.ico',
   }
@@ -25,7 +25,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased selection:bg-primary/20">
+      <body className="font-body antialiased selection:bg-primary/20 bg-black">
         <FirebaseClientProvider>
           <SplashScreen />
           {children}

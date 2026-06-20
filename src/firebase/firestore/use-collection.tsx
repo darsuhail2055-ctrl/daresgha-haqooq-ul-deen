@@ -37,7 +37,6 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
     }
 
     // Prevent re-triggering for the exact same query reference if we already have data
-    // This helps with unstable query references even if useMemoFirebase is missed
     const queryKey = `${collectionPath}-${JSON.stringify((query as any)._query || {})}`;
     if (lastQueryRef.current === queryKey && !loading) {
       return;
@@ -60,13 +59,19 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setLoading(false);
         setError(null);
       },
-      async (err) => {
-        const permissionError = new FirestorePermissionError({
-          path: collectionPath,
-          operation: 'list',
-        });
+      async (err: any) => {
+        // Only emit specialized permission errors to the global listener
+        if (err.code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+            path: collectionPath,
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        } else if (process.env.NODE_ENV === 'development') {
+          // Log connectivity or other operational errors to console for developer awareness
+          console.warn(`[Firestore Query] Operational error (non-permission): ${err.message}`);
+        }
         
-        errorEmitter.emit('permission-error', permissionError);
         setError(err);
         setLoading(false);
       }

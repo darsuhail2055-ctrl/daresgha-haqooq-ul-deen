@@ -42,7 +42,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard size={18} />, roles: ['ALL'] },
   { label: 'Students', href: '/students', icon: <Users size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER'] },
-  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN'] },
+  { label: 'Parents', href: '/parents', icon: <Heart size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER'] },
   { label: 'System Admins', href: '/admins', icon: <ShieldAlert size={18} />, roles: ['PRIMARY_ADMIN'] },
   { label: 'Attendance', href: '/attendance', icon: <ClipboardCheck size={18} />, roles: ['PRIMARY_ADMIN', 'SUB_ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
   { label: 'Homework', href: '/homework', icon: <BookOpen size={18} />, roles: ['TEACHER', 'STUDENT', 'PARENT'] },

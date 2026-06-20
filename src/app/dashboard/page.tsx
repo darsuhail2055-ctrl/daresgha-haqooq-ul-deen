@@ -112,9 +112,9 @@ export default function Dashboard() {
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const parentsQuery = useMemoFirebase(() => {
-    if (!db || !isAdmin || !profileData) return null;
+    if (!db || !isStaff || !profileData) return null;
     return collection(db, 'parents');
-  }, [db, isAdmin, profileData]);
+  }, [db, isStaff, profileData]);
   const { data: parents } = useCollection<Parent>(parentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {

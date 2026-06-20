@@ -42,11 +42,13 @@ export default function ParentsPage() {
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
   const isAdmin = profileData?.role === 'PRIMARY_ADMIN' || profileData?.role === 'SUB_ADMIN';
+  const isTeacher = profileData?.role === 'TEACHER';
+  const isStaff = isAdmin || isTeacher;
 
   const parentsQuery = useMemoFirebase(() => {
-    if (!db || !isAdmin) return null;
+    if (!db || !isStaff) return null;
     return collection(db, 'parents');
-  }, [db, isAdmin]);
+  }, [db, isStaff]);
 
   const { data: parents, loading: loadingParents } = useCollection<Parent>(parentsQuery);
 
@@ -118,7 +120,7 @@ export default function ParentsPage() {
 
   if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen bg-black"><Loader2 className="animate-spin text-primary" /></div>;
 
-  if (!isAdmin) {
+  if (!isStaff) {
     return (
       <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
         <div className="max-w-2xl mx-auto mt-12 text-center space-y-6">
@@ -142,9 +144,11 @@ export default function ParentsPage() {
             <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter">Parent Network</h1>
             <p className="text-muted-foreground font-black uppercase text-[10px] tracking-widest">Verified Institutional Guardians</p>
           </div>
-          <Button className="font-black uppercase tracking-widest text-[10px] bg-primary hover:bg-primary/90 text-white h-12 px-8 rounded-2xl shadow-xl shadow-primary/20" onClick={() => handleOpenDialog()}>
-            <Plus size={18} className="mr-2" /> Register Guardian
-          </Button>
+          {isAdmin && (
+            <Button className="font-black uppercase tracking-widest text-[10px] bg-primary hover:bg-primary/90 text-white h-12 px-8 rounded-2xl shadow-xl shadow-primary/20" onClick={() => handleOpenDialog()}>
+              <Plus size={18} className="mr-2" /> Register Guardian
+            </Button>
+          )}
         </div>
 
         <Card className="border-white/5 bg-zinc-950/40 rounded-3xl overflow-hidden backdrop-blur-xl">
@@ -187,17 +191,19 @@ export default function ParentsPage() {
                             </div>
                           </div>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-30 group-hover:opacity-100 transition-opacity text-white hover:bg-white/10">
-                              <MoreVertical size={16} />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10 text-white">
-                            <DropdownMenuItem className="gap-2 font-bold uppercase text-[10px]" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Update</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-primary font-bold uppercase text-[10px]" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Purge</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {isAdmin && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-30 group-hover:opacity-100 transition-opacity text-white hover:bg-white/10">
+                                <MoreVertical size={16} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10 text-white">
+                              <DropdownMenuItem className="gap-2 font-bold uppercase text-[10px]" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Update</DropdownMenuItem>
+                              <DropdownMenuItem className="gap-2 text-primary font-bold uppercase text-[10px]" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Purge</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
                       <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between">
                         <div className="flex flex-col gap-1">

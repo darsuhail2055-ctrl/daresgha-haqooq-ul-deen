@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Plus, MoreVertical, Edit2, Trash2, Mail, Phone, User as UserIcon, Loader2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
@@ -116,17 +116,19 @@ export default function ParentsPage() {
       });
   };
 
-  if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin text-primary" /></div>;
+  if (authLoading || profileLoading) return <div className="flex items-center justify-center h-screen bg-black"><Loader2 className="animate-spin text-primary" /></div>;
 
   if (!isAdmin) {
     return (
       <DashboardLayout user={profileData as User || { role: 'STUDENT' }}>
-        <div className="max-w-2xl mx-auto mt-12 text-center space-y-4">
-          <div className="w-16 h-16 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mx-auto">
-            <AlertTriangle size={32} />
+        <div className="max-w-2xl mx-auto mt-12 text-center space-y-6">
+          <div className="w-20 h-20 bg-primary/10 text-primary rounded-3xl flex items-center justify-center mx-auto border border-primary/20 shadow-2xl">
+            <AlertTriangle size={40} />
           </div>
-          <h2 className="text-2xl font-bold">Access Restricted</h2>
-          <p className="text-muted-foreground">Only system administrators can manage parent registry records.</p>
+          <div className="space-y-2">
+            <h2 className="text-3xl font-black uppercase italic text-white tracking-tighter">Identity Restricted</h2>
+            <p className="text-muted-foreground font-bold uppercase text-[10px] tracking-widest">Administrative Clearance Required</p>
+          </div>
         </div>
       </DashboardLayout>
     );
@@ -134,50 +136,51 @@ export default function ParentsPage() {
 
   return (
     <DashboardLayout user={profileData as User}>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div>
-            <h1 className="text-3xl font-extrabold text-primary tracking-tight">Parent Management</h1>
-            <p className="text-muted-foreground">Oversee parent profiles and verified family links.</p>
+            <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter">Parent Network</h1>
+            <p className="text-muted-foreground font-black uppercase text-[10px] tracking-widest">Verified Institutional Guardians</p>
           </div>
-          <Button className="font-bold shadow-md hover:shadow-lg transition-all" onClick={() => handleOpenDialog()}>
-            <Plus size={18} className="mr-2" /> Register New Parent
+          <Button className="font-black uppercase tracking-widest text-[10px] bg-primary hover:bg-primary/90 text-white h-12 px-8 rounded-2xl shadow-xl shadow-primary/20" onClick={() => handleOpenDialog()}>
+            <Plus size={18} className="mr-2" /> Register Guardian
           </Button>
         </div>
 
-        <Card className="border-none shadow-sm">
-          <div className="p-6 border-b border-border/50">
+        <Card className="border-white/5 bg-zinc-950/40 rounded-3xl overflow-hidden backdrop-blur-xl">
+          <div className="p-8 border-b border-white/5">
             <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
-                placeholder="Search name or email..." 
-                className="pl-10 h-10 border-primary/20 focus-visible:ring-primary/50" 
+                placeholder="Search Guardian Registry..." 
+                className="pl-12 h-12 bg-white/5 border-white/10 rounded-xl focus-visible:ring-primary font-bold text-white text-xs" 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
           </div>
-          <CardContent className="p-6">
+          <CardContent className="p-8">
             {loadingParents ? (
-              <div className="flex justify-center p-12"><Loader2 className="animate-spin text-primary" /></div>
+              <div className="flex justify-center py-20 text-white"><Loader2 className="animate-spin text-primary" size={32} /></div>
             ) : filteredParents.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                 {filteredParents.map((parent) => (
-                  <Card key={parent.id} className="border border-border/50 hover:border-primary/40 group transition-all">
-                    <CardContent className="p-5">
+                  <Card key={parent.id} className="border-white/5 hover:border-primary/50 group transition-all bg-white/5 rounded-3xl overflow-hidden backdrop-blur-sm">
+                    <CardContent className="p-6">
                       <div className="flex items-start justify-between">
                         <div className="flex gap-4">
-                          <Avatar className="w-12 h-12 border border-primary/10 shadow-sm">
-                            <AvatarFallback className="bg-primary/5 text-primary"><UserIcon size={24} /></AvatarFallback>
+                          <Avatar className="w-16 h-16 border-2 border-primary/20 rounded-2xl">
+                            <AvatarImage src={parent.avatar || 'https://picsum.photos/seed/parent-hq/150/150'} data-ai-hint="parent profile" />
+                            <AvatarFallback className="bg-primary/5 text-primary font-black uppercase italic"><UserIcon size={24} /></AvatarFallback>
                           </Avatar>
-                          <div className="space-y-1">
-                            <h3 className="font-bold text-foreground leading-none">{parent.name}</h3>
-                            <div className="flex flex-col gap-1 mt-2">
-                              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <div className="space-y-1.5">
+                            <h3 className="font-black text-white uppercase italic text-sm">{parent.name}</h3>
+                            <div className="flex flex-col gap-1.5 mt-2">
+                              <span className="flex items-center gap-2 text-[10px] text-muted-foreground font-bold tracking-tight">
                                 <Mail size={12} className="text-primary/60" /> {parent.email}
                               </span>
                               {parent.phone && (
-                                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                <span className="flex items-center gap-2 text-[10px] text-muted-foreground font-bold tracking-tight">
                                   <Phone size={12} className="text-primary/60" /> {parent.phone}
                                 </span>
                               )}
@@ -186,23 +189,25 @@ export default function ParentsPage() {
                         </div>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-50 group-hover:opacity-100 transition-opacity">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-30 group-hover:opacity-100 transition-opacity text-white hover:bg-white/10">
                               <MoreVertical size={16} />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="gap-2" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Update Info</DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 text-destructive font-semibold" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Delete Record</DropdownMenuItem>
+                          <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10 text-white">
+                            <DropdownMenuItem className="gap-2 font-bold uppercase text-[10px]" onClick={() => handleOpenDialog(parent)}><Edit2 size={14} /> Update</DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 text-primary font-bold uppercase text-[10px]" onClick={() => handleDelete(parent.id)}><Trash2 size={14} /> Purge</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
-                      <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
-                        <div className="flex flex-col">
-                          <span className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter">Verified Linkage</span>
-                          <span className="text-xs font-bold text-primary">{parent.studentIds?.length || 0} Children</span>
+                      <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest opacity-60">Verified Linkage</span>
+                          <span className="text-xs font-black text-primary italic tracking-tighter">{parent.studentIds?.length || 0} Dependents</span>
                         </div>
                         {parent.studentIds && parent.studentIds.length > 0 && (
-                          <ShieldCheck size={16} className="text-green-600" />
+                          <div className="w-8 h-8 rounded-full bg-green-600/10 flex items-center justify-center text-green-600">
+                            <ShieldCheck size={18} />
+                          </div>
                         )}
                       </div>
                     </CardContent>
@@ -210,8 +215,9 @@ export default function ParentsPage() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-16 text-muted-foreground">
-                 {searchTerm ? "No match found for your search." : "No registered parent records found in the system."}
+              <div className="text-center py-24 bg-white/2 rounded-3xl border-2 border-dashed border-white/5 flex flex-col items-center">
+                <UserIcon className="text-white/5 mb-6" size={80} />
+                <h3 className="font-black uppercase tracking-widest text-muted-foreground opacity-20">No guardians registered</h3>
               </div>
             )}
           </CardContent>
@@ -219,29 +225,29 @@ export default function ParentsPage() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="bg-zinc-950 border-white/10 rounded-3xl text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold">{editingParent ? 'Update Parent Profile' : 'Register New Parent'}</DialogTitle>
+            <DialogTitle className="text-xl font-black uppercase italic text-white">{editingParent ? 'Update Guardian Profile' : 'Register Guardian'}</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-5 py-4">
+          <div className="grid gap-6 py-6">
             <div className="grid gap-2">
-              <Label htmlFor="p-name">Full Legal Name</Label>
-              <Input id="p-name" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="e.g. Robert Johnson" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Legal Full Name</Label>
+              <Input value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="p-email">Primary Email Address</Label>
-              <Input id="p-email" type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} placeholder="robert@example.com" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Primary Email Identity</Label>
+              <Input type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="p-phone">Contact Phone Number</Label>
-              <Input id="p-phone" value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} placeholder="+1 (555) 000-0000" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Contact Registry</Label>
+              <Input value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving} className="font-bold min-w-[120px]">
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} disabled={saving} className="font-black uppercase text-[10px] tracking-widest text-white">Abort</Button>
+            <Button onClick={handleSave} disabled={saving} className="bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-[10px] h-12 px-8 rounded-xl shadow-lg">
               {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
-              {editingParent ? 'Update Record' : 'Save Record'}
+              {editingParent ? 'Sync Changes' : 'Confirm Registration'}
             </Button>
           </DialogFooter>
         </DialogContent>

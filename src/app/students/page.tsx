@@ -96,7 +96,6 @@ export default function StudentsPage() {
     const studentId = editingStudent?.id || `s_${Date.now()}`;
     const docRef = doc(db, 'students', studentId);
     
-    // Clean payload of any undefined values
     const payload = JSON.parse(JSON.stringify({
       ...formData,
       id: studentId,
@@ -161,11 +160,11 @@ export default function StudentsPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-primary">Student Records</h1>
-            <p className="text-muted-foreground">Manage and audit institutional student data.</p>
+            <h1 className="text-3xl font-bold text-primary italic uppercase tracking-tighter">Student Registry</h1>
+            <p className="text-muted-foreground font-black uppercase text-[10px] tracking-widest">Institutional Enrollment Monitoring</p>
           </div>
           {isAdmin && (
-            <Button onClick={() => handleOpenDialog()} className="font-bold">
+            <Button onClick={() => handleOpenDialog()} className="font-bold bg-primary hover:bg-primary/90 text-white rounded-xl uppercase tracking-widest text-[10px] h-11 px-6">
               <Plus size={18} className="mr-2" /> Add Record
             </Button>
           )}
@@ -173,45 +172,48 @@ export default function StudentsPage() {
 
         <Tabs defaultValue="all" onValueChange={setActiveTab} className="w-full">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <TabsList className="grid grid-cols-3 w-full sm:w-[300px]">
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="boys">Boys</TabsTrigger>
-              <TabsTrigger value="girls">Girls</TabsTrigger>
+            <TabsList className="grid grid-cols-3 w-full sm:w-[300px] bg-white/5 border border-white/5">
+              <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-white uppercase font-black text-[10px]">All</TabsTrigger>
+              <TabsTrigger value="boys" className="data-[state=active]:bg-primary data-[state=active]:text-white uppercase font-black text-[10px]">Boys</TabsTrigger>
+              <TabsTrigger value="girls" className="data-[state=active]:bg-primary data-[state=active]:text-white uppercase font-black text-[10px]">Girls</TabsTrigger>
             </TabsList>
             
             <div className="relative max-w-md w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input 
                 placeholder="Search Registry..." 
-                className="pl-10 h-10 border-primary/20" 
+                className="pl-10 h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white text-xs" 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
           </div>
 
-          <Card className="border-none shadow-sm">
+          <Card className="border-none shadow-sm bg-zinc-950/40">
             <CardContent className="p-6">
               {studentsLoading ? (
-                <div className="flex justify-center py-12"><Loader2 className="animate-spin" /></div>
+                <div className="flex justify-center py-12 text-white"><Loader2 className="animate-spin text-primary" /></div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredStudents.map(student => (
-                    <Card key={student.id} className="hover:border-primary/50 transition-all border-border/50 group">
+                    <Card key={student.id} className="hover:border-primary/50 transition-all border-white/5 group bg-white/5 backdrop-blur-sm rounded-3xl overflow-hidden">
                       <CardContent className="p-5">
                         <div className="flex justify-between items-start">
                           <div className="flex gap-4">
-                            <Avatar className="w-14 h-14 border-2 border-primary/10">
-                              <AvatarImage src={student.avatar || `https://picsum.photos/seed/${student.id}/150/150`} />
-                              <AvatarFallback className="bg-primary/5 text-primary font-bold">{student.name[0]}</AvatarFallback>
+                            <Avatar className="w-16 h-16 border-2 border-primary/20 rounded-2xl">
+                              <AvatarImage 
+                                src={student.avatar || (student.gender === 'Female' ? 'https://picsum.photos/seed/student-girl-hq/150/150' : 'https://picsum.photos/seed/student-boy-hq/150/150')} 
+                                data-ai-hint="student profile"
+                              />
+                              <AvatarFallback className="bg-primary/5 text-primary font-black uppercase">{student.name[0]}</AvatarFallback>
                             </Avatar>
                             <div>
-                              <p className="font-bold leading-tight">{student.name}</p>
-                              <div className="flex flex-col text-xs text-muted-foreground mt-1 gap-1">
-                                <span>ID: <span className="font-mono">{student.rollNumber}</span></span>
+                              <p className="font-black text-white uppercase italic text-sm">{student.name}</p>
+                              <div className="flex flex-col text-[10px] text-muted-foreground mt-2 gap-1.5 font-bold uppercase tracking-widest">
+                                <span>ID: <span className="font-mono text-primary">{student.rollNumber}</span></span>
                                 <div className="flex items-center gap-2">
-                                  <Badge variant="secondary" className="text-[9px] px-1.5 py-0">{student.className}</Badge>
-                                  <Badge variant="outline" className="text-[9px] px-1.5 py-0">
+                                  <Badge variant="secondary" className="bg-white/10 text-white border-none text-[8px] px-2 py-0.5 rounded-lg">{student.className}</Badge>
+                                  <Badge variant="outline" className="border-primary/20 text-primary text-[8px] px-2 py-0.5 rounded-lg">
                                     {student.gender === 'Male' ? 'Boy' : 'Girl'}
                                   </Badge>
                                 </div>
@@ -221,15 +223,15 @@ export default function StudentsPage() {
                           {isAdmin && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-white/10 text-white">
                                   <MoreVertical size={16} />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleOpenDialog(student)} className="gap-2">
+                              <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10 text-white">
+                                <DropdownMenuItem onClick={() => handleOpenDialog(student)} className="gap-2 font-bold uppercase text-[10px]">
                                   <Edit2 size={14} /> Edit
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleOpenLinkDialog(student)} className="gap-2">
+                                <DropdownMenuItem onClick={() => handleOpenLinkDialog(student)} className="gap-2 font-bold uppercase text-[10px]">
                                   <LinkIcon size={14} /> Link Parent
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
@@ -242,10 +244,9 @@ export default function StudentsPage() {
                 </div>
               )}
               {!studentsLoading && filteredStudents.length === 0 && (
-                <div className="text-center py-20 bg-muted/20 rounded-xl border border-dashed flex flex-col items-center">
-                  <BookOpen className="text-muted-foreground/30 mb-4" size={56} />
-                  <h3 className="font-bold">No results found</h3>
-                  <p className="text-muted-foreground text-sm">Refine your search parameters.</p>
+                <div className="text-center py-24 bg-white/2 rounded-3xl border-2 border-dashed border-white/5 flex flex-col items-center">
+                  <BookOpen className="text-white/5 mb-6" size={80} />
+                  <h3 className="font-black uppercase tracking-widest text-muted-foreground opacity-20">No matching records</h3>
                 </div>
               )}
             </CardContent>
@@ -254,74 +255,74 @@ export default function StudentsPage() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Student Profile</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-4">
+        <DialogContent className="bg-zinc-950 border-white/10 rounded-3xl text-white">
+          <DialogHeader><DialogTitle className="text-xl font-black uppercase italic text-white">Student Profile</DialogTitle></DialogHeader>
+          <div className="space-y-6 py-6">
             <div className="grid gap-2">
-              <Label htmlFor="s-name">Legal Name</Label>
-              <Input id="s-name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Full name" />
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Legal Full Name</Label>
+              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
             </div>
             <div className="grid gap-2">
-              <Label>Gender</Label>
-              <RadioGroup value={formData.gender as string} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-4">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Male" id="edit-g-boy" />
-                  <Label htmlFor="edit-g-boy">Boy</Label>
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Gender</Label>
+              <RadioGroup value={formData.gender as string} onValueChange={(v) => setFormData({...formData, gender: v as Gender})} className="flex gap-8">
+                <div className="flex items-center space-x-3">
+                  <RadioGroupItem value="Male" id="edit-g-boy" className="border-primary text-primary" />
+                  <Label htmlFor="edit-g-boy" className="font-black uppercase text-xs">Boy</Label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Female" id="edit-g-girl" />
-                  <Label htmlFor="edit-g-girl">Girl</Label>
+                <div className="flex items-center space-x-3">
+                  <RadioGroupItem value="Female" id="edit-g-girl" className="border-primary text-primary" />
+                  <Label htmlFor="edit-g-girl" className="font-black uppercase text-xs">Girl</Label>
                 </div>
               </RadioGroup>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-6">
               <div className="grid gap-2">
-                <Label htmlFor="s-roll">Roll ID</Label>
-                <Input id="s-roll" value={formData.rollNumber} onChange={e => setFormData({...formData, rollNumber: e.target.value})} placeholder="Roll No" />
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Roll Identifier</Label>
+                <Input value={formData.rollNumber} onChange={e => setFormData({...formData, rollNumber: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold font-mono text-primary" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="s-class">Grade Level</Label>
-                <Input id="s-class" value={formData.className} onChange={e => setFormData({...formData, className: e.target.value})} placeholder="Class" />
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Grade Level</Label>
+                <Input value={formData.className} onChange={e => setFormData({...formData, className: e.target.value})} className="h-11 bg-white/5 border-white/10 rounded-xl font-bold text-white" />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={saving}>Discard</Button>
-            <Button onClick={handleSave} disabled={saving} className="font-bold">
-              {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : "Save Changes"}
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} disabled={saving} className="font-black uppercase text-[10px] tracking-widest text-white">Abort</Button>
+            <Button onClick={handleSave} disabled={saving} className="bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-[10px] rounded-xl px-8">
+              {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : "Update Registry"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Family Linkage</DialogTitle></DialogHeader>
-          <div className="py-4 space-y-4">
-            <Alert className="bg-accent/5 border-accent/20">
-              <LinkIcon className="h-4 w-4 text-accent" />
-              <AlertTitle className="text-accent">Verification Needed</AlertTitle>
-              <AlertDescription className="text-xs">
-                Select a verified parent account to link with <strong>{linkingStudent?.name}</strong>.
+        <DialogContent className="bg-zinc-950 border-white/10 rounded-3xl text-white">
+          <DialogHeader><DialogTitle className="text-xl font-black uppercase italic text-white">Institutional Linkage</DialogTitle></DialogHeader>
+          <div className="py-6 space-y-6">
+            <Alert className="bg-primary/5 border-primary/20 text-primary">
+              <LinkIcon className="h-4 w-4 text-primary" />
+              <AlertTitle className="font-black uppercase text-xs">Security Verification</AlertTitle>
+              <AlertDescription className="text-[10px] font-bold opacity-80 uppercase tracking-tight">
+                Authorize family linkage for <strong>{linkingStudent?.name}</strong>.
               </AlertDescription>
             </Alert>
             <div className="grid gap-2">
-              <Label>Parent Registry</Label>
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Verified Parent Registry</Label>
               <select 
-                className="w-full h-11 border border-primary/20 rounded-md px-3 text-sm bg-background"
+                className="w-full h-11 border border-white/10 bg-white/5 rounded-xl px-4 text-xs font-bold text-white outline-none focus:ring-1 focus:ring-primary"
                 value={selectedParentId}
                 onChange={(e) => setSelectedParentId(e.target.value)}
               >
-                <option value="">Select Parent...</option>
+                <option value="" className="bg-zinc-900">Select Parent Identity...</option>
                 {parents?.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} ({p.email})</option>
+                  <option key={p.id} value={p.id} className="bg-zinc-900">{p.name} ({p.email})</option>
                 ))}
               </select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsLinkDialogOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={handleLinkParent} disabled={saving || !selectedParentId} className="bg-accent text-white font-bold">
+            <Button variant="ghost" onClick={() => setIsLinkDialogOpen(false)} disabled={saving} className="font-black uppercase text-[10px] tracking-widest text-white">Abort</Button>
+            <Button onClick={handleLinkParent} disabled={saving || !selectedParentId} className="bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-[10px] rounded-xl px-8">
               Confirm Link
             </Button>
           </DialogFooter>

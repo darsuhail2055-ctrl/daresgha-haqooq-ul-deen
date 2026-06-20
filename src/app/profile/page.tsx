@@ -10,12 +10,23 @@ import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { UserCircle, Mail, Shield, Save, Loader2, Image as ImageIcon } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
-import { User, Gender } from '@/lib/types';
+import { User, Gender, Role } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+
+const getDefaultAvatar = (role: Role, gender?: string | null) => {
+  if (role === 'STUDENT') {
+    return gender === 'Female' 
+      ? 'https://picsum.photos/seed/student-girl-hq/200/200' 
+      : 'https://picsum.photos/seed/student-boy-hq/200/200';
+  }
+  if (role === 'TEACHER') return 'https://picsum.photos/seed/teacher-hq/200/200';
+  if (role === 'PARENT') return 'https://picsum.photos/seed/parent-hq/200/200';
+  return 'https://picsum.photos/seed/admin-hq/200/200';
+};
 
 export default function ProfilePage() {
   const { user } = useUser();
@@ -32,7 +43,7 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    role: '',
+    role: '' as Role,
     avatar: '',
     gender: 'Male' as Gender,
   });
@@ -43,12 +54,12 @@ export default function ProfilePage() {
       setFormData({
         name: userData.name || '',
         email: userData.email || '',
-        role: userData.role || 'STUDENT',
+        role: (userData.role || 'STUDENT') as Role,
         avatar: userData.avatar || '',
         gender: userData.gender || 'Male',
       });
     } else if (user) {
-      setFormData(prev => ({ ...prev, email: user.email || '' }));
+      setFormData(prev => ({ ...prev, email: user.email || '', role: 'STUDENT' }));
     }
   }, [userData, user]);
 
@@ -57,7 +68,6 @@ export default function ProfilePage() {
     setSaving(true);
     
     const docRef = doc(db, 'users', user.uid);
-    // Use JSON cleanup to avoid undefined values
     const payload = JSON.parse(JSON.stringify({
       ...formData,
       id: user.uid,
@@ -68,15 +78,16 @@ export default function ProfilePage() {
         toast({ title: "Profile updated", description: "Your account details have been saved." });
       })
       .catch(async (err) => {
-        const permissionError = new FirestorePermissionError({
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: docRef.path,
           operation: 'update',
           requestResourceData: payload,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+        }));
       })
       .finally(() => setSaving(false));
   };
+
+  const currentAvatar = formData.avatar || getDefaultAvatar(formData.role, formData.gender);
 
   if (!user) return null;
 
@@ -92,7 +103,7 @@ export default function ProfilePage() {
           <CardHeader className="flex flex-col sm:flex-row items-center gap-6 pb-8 border-b border-border/50 bg-muted/20">
             <div className="relative group">
               <Avatar className="w-24 h-24 border-4 border-white shadow-xl">
-                <AvatarImage src={formData.avatar || `https://picsum.photos/seed/${user.uid}/200/200`} />
+                <AvatarImage src={currentAvatar} data-ai-hint="profile picture" />
                 <AvatarFallback className="bg-primary/10 text-primary">
                   <UserCircle size={48} />
                 </AvatarFallback>
@@ -152,6 +163,7 @@ export default function ProfilePage() {
                         className="pl-10 border-primary/10"
                       />
                     </div>
+                    <p className="text-[10px] text-muted-foreground italic">Leave empty to use role-based institutional default.</p>
                   </div>
                 </div>
 
@@ -178,7 +190,7 @@ export default function ProfilePage() {
                 </div>
                 
                 <div className="pt-6 border-t border-border flex justify-end">
-                  <Button className="gap-2 font-bold px-8 bg-primary hover:bg-primary/90" onClick={handleSaveProfile} disabled={saving}>
+                  <Button className="gap-2 font-bold px-8 bg-primary hover:bg-primary/90 text-white" onClick={handleSaveProfile} disabled={saving}>
                     {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
                     Apply Changes
                   </Button>

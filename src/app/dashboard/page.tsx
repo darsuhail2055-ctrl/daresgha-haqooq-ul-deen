@@ -37,9 +37,10 @@ export default function Dashboard() {
   const db = useFirestore();
   const { toast } = useToast();
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
-  const [isRepairing, setIsRepairing] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [deleteNoticeId, setDeleteNoticeId] = useState<string | null>(null);
+  
+  const isRepairingRef = useRef(false);
   const repairAttemptedRef = useRef(false);
 
   const profileDocRef = useMemoFirebase(() => {
@@ -50,21 +51,19 @@ export default function Dashboard() {
   const { data: profileData, loading: profileLoading } = useDoc<User>(profileDocRef);
 
   const performRepair = useCallback(async () => {
-    if (!user || !db || isRepairing || repairAttemptedRef.current) return;
+    if (!user || !db || isRepairingRef.current || repairAttemptedRef.current) return;
     
-    // Explicitly check for the document before any mutation
-    const userRef = doc(db, 'users', user.uid);
-    const snap = await getDoc(userRef);
-    
-    if (snap.exists()) {
-      repairAttemptedRef.current = true;
-      return;
-    }
-
-    setIsRepairing(true);
+    isRepairingRef.current = true;
     repairAttemptedRef.current = true;
     
     try {
+      const userRef = doc(db, 'users', user.uid);
+      const snap = await getDoc(userRef);
+      
+      if (snap.exists()) {
+        return;
+      }
+
       const PRIMARY_ADMIN_EMAIL = 'darsuhail2055@gmail.com';
       const isPrimaryAdmin = user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
       
@@ -83,9 +82,9 @@ export default function Dashboard() {
     } catch (error) {
       console.error('Institutional sync failed:', error);
     } finally {
-      setIsRepairing(false);
+      isRepairingRef.current = false;
     }
-  }, [user, db, isRepairing, toast]);
+  }, [user, db, toast]);
 
   useEffect(() => {
     if (!profileLoading && !profileData && user && db && !repairAttemptedRef.current) {
@@ -176,7 +175,7 @@ export default function Dashboard() {
       .finally(() => setDeleteNoticeId(null));
   };
 
-  if (userLoading || profileLoading || isRepairing) {
+  if (userLoading || profileLoading) {
     return (
       <div className="flex flex-col items-center justify-center h-screen space-y-6 bg-black">
         <Loader2 className="animate-spin text-primary" size={64} />

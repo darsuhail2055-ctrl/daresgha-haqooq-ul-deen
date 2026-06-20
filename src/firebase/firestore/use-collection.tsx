@@ -18,7 +18,7 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const lastQueryRef = useRef<string | null>(null);
+  const lastQueryKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!query) {
@@ -27,7 +27,7 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
       return;
     }
 
-    // Extract the path for diagnostic logging
+    // Extract a simple path for diagnostic logging and deduplication
     let collectionPath = 'unknown_collection';
     try {
       // @ts-ignore - access internal path for debugging purposes
@@ -36,12 +36,12 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
       // Silent catch for path resolution
     }
 
-    // Prevent re-triggering for the exact same query reference if we already have data
-    const queryKey = `${collectionPath}-${JSON.stringify((query as any)._query || {})}`;
-    if (lastQueryRef.current === queryKey && !loading) {
+    // Use path as a key for basic stability check
+    const queryKey = collectionPath;
+    if (lastQueryKeyRef.current === queryKey && !loading && data !== null) {
       return;
     }
-    lastQueryRef.current = queryKey;
+    lastQueryKeyRef.current = queryKey;
 
     if (process.env.NODE_ENV === 'development') {
       console.log(`[Firestore Query] STARTING: ${collectionPath}`);
@@ -60,7 +60,6 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setError(null);
       },
       async (err: any) => {
-        // Only emit specialized permission errors to the global listener
         if (err.code === 'permission-denied') {
           const permissionError = new FirestorePermissionError({
             path: collectionPath,
@@ -68,7 +67,6 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
           });
           errorEmitter.emit('permission-error', permissionError);
         } else if (process.env.NODE_ENV === 'development') {
-          // Log connectivity or other operational errors to console for developer awareness
           console.warn(`[Firestore Query] Operational error (non-permission): ${err.message}`);
         }
         

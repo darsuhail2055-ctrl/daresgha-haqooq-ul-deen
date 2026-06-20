@@ -50,7 +50,7 @@ export default function AttendancePage() {
       return query(studentsRef, where('id', '==', user.uid));
     }
     return null;
-  }, [db, profileData, role, isStaff, isParent, isStudent, user?.uid]);
+  }, [db, !!profileData, role, isStaff, isParent, isStudent, user?.uid]);
   
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
@@ -68,7 +68,7 @@ export default function AttendancePage() {
       return query(baseQuery, where('studentId', '==', user.uid));
     }
     return null;
-  }, [db, profileData, role, dateString, isStaff, isParent, isStudent, user?.uid]);
+  }, [db, !!profileData, role, dateString, isStaff, isParent, isStudent, user?.uid]);
   
   const { data: records } = useCollection<AttendanceRecord>(recordsQuery);
 

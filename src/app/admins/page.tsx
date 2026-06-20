@@ -43,7 +43,7 @@ export default function AdminsPage() {
   const usersQuery = useMemoFirebase(() => {
     if (!db || !isPrimaryAdmin || profileLoading || !profile) return null;
     return collection(db, 'users');
-  }, [db, isPrimaryAdmin, profileLoading, profile]);
+  }, [db, isPrimaryAdmin, !!profile]);
   
   const { data: users, loading: usersLoading } = useCollection<User>(usersQuery);
 

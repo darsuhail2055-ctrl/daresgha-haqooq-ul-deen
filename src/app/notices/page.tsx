@@ -57,7 +57,7 @@ export default function NoticesPage() {
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !user || !profileData) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'));
-  }, [db, user, profileData?.role]);
+  }, [db, user, !!profileData]);
 
   const { data: notices, loading: loadingNotices } = useCollection<Notice>(noticesQuery);
 

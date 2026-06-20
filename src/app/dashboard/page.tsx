@@ -60,6 +60,7 @@ export default function Dashboard() {
       const userRef = doc(db, 'users', user.uid);
       const snap = await getDoc(userRef);
       
+      // Critical: Never overwrite an existing document
       if (snap.exists()) {
         return;
       }
@@ -76,7 +77,7 @@ export default function Dashboard() {
         studentIds: [],
       };
 
-      await setDoc(userRef, repairedProfile, { merge: true });
+      setDoc(userRef, repairedProfile, { merge: true });
       setRetryCount(prev => prev + 1);
       toast({ title: "Session Synchronized", description: "Identity verified and access restored." });
     } catch (error) {
@@ -87,6 +88,7 @@ export default function Dashboard() {
   }, [user, db, toast]);
 
   useEffect(() => {
+    // Only repair if we are certain the profile is missing after a successful load check
     if (!profileLoading && !profileData && user && db && !repairAttemptedRef.current) {
       performRepair();
     }
@@ -99,28 +101,29 @@ export default function Dashboard() {
   const isParent = role === 'PARENT';
   const isStudent = role === 'STUDENT';
 
+  // Memoized stats queries
   const allUsersQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'users');
-  }, [db, isStaff, profileData]);
+  }, [db, isStaff, !!profileData]);
   const { data: allUsers } = useCollection<User>(allUsersQuery);
 
   const studentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'students');
-  }, [db, isStaff, profileData]);
+  }, [db, isStaff, !!profileData]);
   const { data: students } = useCollection<Student>(studentsQuery);
 
   const parentsQuery = useMemoFirebase(() => {
     if (!db || !isStaff || !profileData) return null;
     return collection(db, 'parents');
-  }, [db, isStaff, profileData]);
+  }, [db, isStaff, !!profileData]);
   const { data: parents } = useCollection<Parent>(parentsQuery);
 
   const noticesQuery = useMemoFirebase(() => {
     if (!db || !profileData) return null;
     return query(collection(db, 'notices'), orderBy('date', 'desc'), limit(10));
-  }, [db, profileData]);
+  }, [db, !!profileData]);
   const { data: notices } = useCollection<Notice>(noticesQuery);
 
   const childrenQuery = useMemoFirebase(() => {
@@ -134,7 +137,7 @@ export default function Dashboard() {
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !currentDisplayId || !profileData) return null;
     return query(collection(db, 'attendance'), where('studentId', '==', currentDisplayId));
-  }, [db, currentDisplayId, profileData]);
+  }, [db, currentDisplayId, !!profileData]);
   const { data: rawAttendance } = useCollection<AttendanceRecord>(attendanceQuery);
 
   const attendance = useMemo(() => {
@@ -155,8 +158,8 @@ export default function Dashboard() {
     const totalBoys = students?.filter(s => s.gender === 'Male').length || 0;
     const totalGirls = students?.filter(s => s.gender === 'Female').length || 0;
     const totalParents = parents?.length || 0;
-    const totalTeachers = allUsers?.filter(u => u.role === 'TEACHER').length || 0;
     const totalStaff = allUsers?.filter(u => u.role === 'PRIMARY_ADMIN' || u.role === 'SUB_ADMIN' || u.role === 'TEACHER').length || 0;
+    const totalTeachers = allUsers?.filter(u => u.role === 'TEACHER').length || 0;
     
     let attendanceItems = rawAttendance || [];
     const attendanceRate = attendanceItems.length > 0 

@@ -1,12 +1,11 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Query,
   onSnapshot,
   DocumentData,
-  CollectionReference,
 } from 'firebase/firestore';
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
@@ -19,6 +18,7 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const lastQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!query) {
@@ -28,15 +28,21 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
     }
 
     // Extract the path for diagnostic logging
-    // CollectionReference has .path, Query objects might not directly
     let collectionPath = 'unknown_collection';
     try {
-      // In Firebase v9 SDK, query objects have a 'converter' or 'type' but path is nested
       // @ts-ignore - access internal path for debugging purposes
       collectionPath = (query as any).path || (query as any)._query?.path?.segments?.join('/') || 'collection';
     } catch (e) {
-      console.warn('Could not resolve collection path for logging', e);
+      // Silent catch for path resolution
     }
+
+    // Prevent re-triggering for the exact same query reference if we already have data
+    // This helps with unstable query references even if useMemoFirebase is missed
+    const queryKey = `${collectionPath}-${JSON.stringify((query as any)._query || {})}`;
+    if (lastQueryRef.current === queryKey && !loading) {
+      return;
+    }
+    lastQueryRef.current = queryKey;
 
     if (process.env.NODE_ENV === 'development') {
       console.log(`[Firestore Query] STARTING: ${collectionPath}`);
@@ -55,15 +61,12 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setError(null);
       },
       async (err) => {
-        // Create the rich, contextual error asynchronously.
         const permissionError = new FirestorePermissionError({
           path: collectionPath,
           operation: 'list',
         });
         
-        // Emit the error with the global error emitter
         errorEmitter.emit('permission-error', permissionError);
-        
         setError(err);
         setLoading(false);
       }

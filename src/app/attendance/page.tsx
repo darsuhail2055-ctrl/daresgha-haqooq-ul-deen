@@ -83,7 +83,9 @@ export default function AttendancePage() {
   useEffect(() => {
     if (records) {
       const map: Record<string, string> = {};
-      records.forEach(r => map[r.studentId] = r.status);
+      records.forEach(r => {
+        map[r.studentId] = r.status;
+      });
       setAttendance(map);
     } else {
       setAttendance({});
@@ -190,7 +192,7 @@ export default function AttendancePage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatMiniCard label="Present" value={stats.present} color="text-green-600" />
-          <StatMiniCard label="Absent" value={stats.primary || "text-red-600"} color="text-red-600" />
+          <StatMiniCard label="Absent" value={stats.absent} color="text-red-600" />
           <StatMiniCard label="Late" value={stats.late} color="text-amber-600" />
           <StatMiniCard label="Pending" value={stats.pending} color="text-muted-foreground" />
         </div>

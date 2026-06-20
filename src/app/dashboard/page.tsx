@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -26,6 +26,7 @@ export default function Dashboard() {
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
   const [isRepairing, setIsRepairing] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const hasAttemptedRepair = useRef(false);
 
   const profileDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -64,7 +65,8 @@ export default function Dashboard() {
   }, [user, db, isRepairing, toast]);
 
   useEffect(() => {
-    if (!profileLoading && !profileData && user && db && !isRepairing) {
+    if (!profileLoading && !profileData && user && db && !isRepairing && !hasAttemptedRepair.current) {
+      hasAttemptedRepair.current = true;
       performRepair();
     }
   }, [profileLoading, profileData, user, db, isRepairing, performRepair]);

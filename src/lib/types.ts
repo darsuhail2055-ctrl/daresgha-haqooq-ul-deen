@@ -46,6 +46,16 @@ export interface Parent {
   avatar?: string;
 }
 
+export interface AuditLog {
+  id: string;
+  actorId: string;
+  actorName: string;
+  targetId: string;
+  targetEmail: string;
+  action: string;
+  timestamp: string;
+}
+
 export interface AttendanceRecord {
   id?: string;
   studentId: string;
@@ -74,13 +84,4 @@ export interface GradeRecord {
   subject: string;
   grade: number;
   comments?: string;
-}
-
-export interface SupportMessage {
-  id: string;
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  timestamp: string;
 }

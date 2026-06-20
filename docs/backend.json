@@ -46,6 +46,21 @@
       },
       "required": ["id", "name", "email"]
     },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Institutional security and management events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["actorId", "action", "timestamp"]
+    },
     "AttendanceRecord": {
       "title": "Attendance Record",
       "description": "Daily attendance for students.",
@@ -69,44 +84,6 @@
         "audience": { "type": "string" }
       },
       "required": ["id", "title", "content", "date", "audience"]
-    },
-    "Homework": {
-      "title": "Homework",
-      "description": "Class assignments.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "subject": { "type": "string" },
-        "description": { "type": "string" },
-        "dueDate": { "type": "string" },
-        "className": { "type": "string" }
-      },
-      "required": ["id", "subject", "dueDate", "className"]
-    },
-    "Grade": {
-      "title": "Grade",
-      "description": "Student academic performance.",
-      "type": "object",
-      "properties": {
-        "studentId": { "type": "string" },
-        "subject": { "type": "string" },
-        "grade": { "type": "number" },
-        "comments": { "type": "string" },
-        "term": { "type": "string" }
-      },
-      "required": ["studentId", "subject", "grade"]
-    },
-    "Fee": {
-      "title": "Fee",
-      "description": "School fee records.",
-      "type": "object",
-      "properties": {
-        "studentId": { "type": "string" },
-        "amount": { "type": "number" },
-        "status": { "type": "string", "enum": ["Paid", "Unpaid", "Overdue"] },
-        "dueDate": { "type": "string" }
-      },
-      "required": ["studentId", "amount", "status"]
     }
   },
   "auth": {
@@ -125,6 +102,10 @@
       "schema": "Parent",
       "description": "Parent data."
     },
+    "/logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Institutional security event registry."
+    },
     "/attendance/{recordId}": {
       "schema": "AttendanceRecord",
       "description": "Attendance history."
@@ -132,18 +113,6 @@
     "/notices/{noticeId}": {
       "schema": "Notice",
       "description": "Notice board."
-    },
-    "/homework/{homeworkId}": {
-      "schema": "Homework",
-      "description": "Homework records."
-    },
-    "/grades/{gradeId}": {
-      "schema": "Grade",
-      "description": "Academic grades."
-    },
-    "/fees/{feeId}": {
-      "schema": "Fee",
-      "description": "Fee records."
     }
   }
 }

@@ -38,9 +38,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn() && (isOwner(userId) || isStaff());
       allow list: if isSignedIn() && isStaff();
-      allow create: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn(); // Allow signup
       allow update: if (isSignedIn() && isOwner(userId)) || isAdmin();
-      allow delete: if isPrimaryAdmin();
+      allow delete: if isPrimaryAdmin(); // Only Primary Admin can purge accounts
     }
 
     match /students/{studentId} {
@@ -60,13 +60,15 @@ service cloud.firestore {
     }
 
     match /attendance/{recordId} {
+      // Parents can read if studentId is theirs. Students can read if studentId is theirs.
       allow read: if isSignedIn() && (isStaff() || isOwner(resource.data.studentId) || isParentOf(resource.data.studentId));
-      allow list: if isSignedIn(); // Rely on client queries to filter properly
+      allow list: if isSignedIn(); // Filtering happens on client side
       allow write: if isStaff();
     }
 
     match /notices/{noticeId} {
-      allow read, list: if isSignedIn();
+      allow read: if isSignedIn();
+      allow list: if isSignedIn();
       allow write: if isAdmin();
     }
 

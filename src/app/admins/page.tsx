@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { 
   Search, ShieldCheck, UserCog, UserMinus, UserPlus, 
   Loader2, AlertTriangle, Power, PowerOff, Trash2, 
-  ShieldAlert, User as UserIcon, KeyRound, Mail, Clock, ShieldInfo
+  ShieldAlert, User as UserIcon, KeyRound, Mail, Clock, Shield
 } from 'lucide-react';
 import { collection, doc, updateDoc, deleteDoc, writeBatch, query, where, getDocs, setDoc, orderBy, limit } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
@@ -317,7 +317,7 @@ export default function AdminsPage() {
                     </div>
                   ) : (
                     <div className="py-24 text-center">
-                      <ShieldInfo size={48} className="mx-auto text-white/5 mb-4" />
+                      <Shield size={48} className="mx-auto text-white/5 mb-4" />
                       <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-20">Registry Secure</p>
                     </div>
                   )}
